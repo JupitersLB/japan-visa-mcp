@@ -1,7 +1,12 @@
 import { liveEndpoint } from './endpoint.ts'
 
+const deadlineMs = 15_000
+const maxResponseBytes = 64 * 1024
+
+export type Fetch = (url: URL, options: RequestInit) => Response | Promise<Response>
+
 // This is the sole network boundary. No client-supplied hosts, headers or credentials.
-export async function fetchLive(request: Request, send = fetch) {
+export async function fetchLive(request: Request, send: Fetch = fetch) {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin + url.pathname !== liveEndpoint ||
       url.username || url.password || url.hash) throw new Error('Unexpected comparison route')
@@ -11,9 +16,9 @@ export async function fetchLive(request: Request, send = fetch) {
     headers: { accept: 'application/json' },
     redirect: 'error',
     credentials: 'omit',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(deadlineMs),
   })
-  if (response.status !== 200 || response.redirected ||
+  if (response.status !== 200 || response.redirected || !response.body ||
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
     await response.body?.cancel()
     throw new Error('Comparison service unavailable')
@@ -24,7 +29,7 @@ export async function fetchLive(request: Request, send = fetch) {
   let bytes = 0
   for await (const chunk of response.body) {
     bytes += chunk.byteLength
-    if (bytes > 64 * 1024) throw new Error('Comparison response too large')
+    if (bytes > maxResponseBytes) throw new Error('Comparison response too large')
     chunks.push(chunk)
   }
   return new Response(Buffer.concat(chunks))

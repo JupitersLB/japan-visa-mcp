@@ -1,9 +1,12 @@
+import type { Outcome, ToolResult } from './result.ts'
 import { reasons } from './fields.ts'
 
-function explainBasis(outcome) {
+type ReportOutcome = Exclude<Outcome, { status: 'clarification' }>
+
+function explainBasis(outcome: ReportOutcome) {
   if (!outcome.resolvedBasis) return ''
   if (outcome.resolvedBasis === 'published') {
-    return outcome.current.provenance.kind === 'synthetic'
+    return outcome.current?.provenance.kind === 'synthetic'
       ? 'Simulated published estimates. '
       : 'Both estimates come from published snapshots. '
   }
@@ -13,10 +16,11 @@ function explainBasis(outcome) {
   return fallback + 'Both estimates are reconstructed and may reflect later data corrections. '
 }
 
-export function describe({ source, outcome }) {
-  const { group, currentReport, previousReport, message } = outcome
-  if (!group) return `${source}. Group estimates only. ${message}`
+export function describe({ source, outcome }: ToolResult) {
+  const { message } = outcome
+  if (outcome.status === 'clarification' || !outcome.group) return `${source}. Group estimates only. ${message}`
 
+  const { group, currentReport, previousReport } = outcome
   const timing = group.timing + (outcome.timingDefaulted ? ' by default' : '')
   const category = group.category.replaceAll('-', ' ')
   const heading = `${source}. ${group.bureau} ${category} group, ${group.submitted} (${timing}).`

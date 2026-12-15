@@ -1,8 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server'
-import { bureaus, categories, compare, inputSchema, outputSchema } from './comparison.ts'
+import { compare } from './comparison.ts'
 import { describe } from './describe.ts'
+import { bureaus, categories, inputSchema } from './question.ts'
+import { outputSchema } from './result.ts'
 
-export function createServer(fetchResponse, { live = false } = {}) {
+export function createServer(provider) {
+  const { live } = provider
   const server = new McpServer({ name: 'japan-visa-mcp', version: '0.1.0' })
   const mode = live
     ? 'Read live Japan Visa Predictions group estimates. This sends the selected group and dates ' +
@@ -18,7 +21,7 @@ export function createServer(fetchResponse, { live = false } = {}) {
     outputSchema,
     annotations: { readOnlyHint: true, openWorldHint: live },
   }, async input => {
-    const structuredContent = await compare(input, fetchResponse, { live })
+    const structuredContent = await compare(input, provider)
     return { structuredContent, content: [{ type: 'text', text: describe(structuredContent) }] }
   })
   return server

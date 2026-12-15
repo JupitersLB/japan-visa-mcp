@@ -1,6 +1,14 @@
 import type { ApiGroup, ApiResponse, ApiSide } from './api-response.ts'
+import type { Question } from './question.ts'
 import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween } from './calendar.ts'
 import { limitsFor } from './fields.ts'
+
+export interface Expected extends Omit<Question, 'group'> {
+  group: ApiGroup
+  live: boolean
+}
+
+type Unavailable = Extract<ApiResponse, { status: 'unavailable' }>
 
 // All values here have passed the API schema. Check what each field means in context.
 function sameGroup(actual: ApiGroup, expected: ApiGroup) {
@@ -12,8 +20,8 @@ function sameGroup(actual: ApiGroup, expected: ApiGroup) {
 
 function validProvenance(provenance: ApiSide['provenance'], report: string, comparison: ApiResponse) {
   if (provenance.source !== comparison.resolved_basis) return false
-  const { generated_at, published_at, release_revision, release_kind, release_id, supersedes } = provenance
-  if (provenance.source === 'reconstructed') {
+  const { source, generated_at, published_at, release_revision, release_kind, release_id, supersedes } = provenance
+  if (source === 'reconstructed') {
     // Both estimates use a single revision containing observations through the later cutoff.
     return afterCutoff(generated_at, comparison.current_reporting_month)
   }
@@ -55,7 +63,7 @@ function compatiblePair(previous: ApiSide, current: ApiSide) {
     compareInstants(before.generated_at, after.generated_at) === 0
 }
 
-function validBasis(body) {
+function validBasis(body: ApiResponse) {
   const { requested_basis: requested, resolved_basis: selected, fallback_reason: reason, limitations } = body
   if (selected !== null && requested !== 'auto' && requested !== selected) return false
   const needsReason = requested === 'auto' && selected === 'reconstructed'
@@ -65,7 +73,7 @@ function validBasis(body) {
   return limitations.length === expected.length && expected.every(value => limitations.includes(value))
 }
 
-function unavailableWithoutSides(body, input) {
+function unavailableWithoutSides(body: Unavailable, input: Expected) {
   const { previous_reporting_month: prior, current_reporting_month: report, reason } = body
   const affected = body.reason_params.reporting_month
   if (body.previous !== null || body.current !== null) return false
@@ -91,23 +99,24 @@ function unavailableWithoutSides(body, input) {
   }
 }
 
-function validOutcome(body) {
+function validOutcome(body: ApiResponse) {
   const { previous, current } = body
+  if (!previous || !current) return false
   const unavailable = [previous, current].find(side => side.status !== 'projected')
   if (body.status === 'unavailable') {
     if (!unavailable || body.reason_params.reporting_month !== unavailable.reporting_month) return false
     const reason = unavailable.status === 'cleared' ? 'already_cleared' : unavailable.reason
     return body.reason === reason
   }
-  if (unavailable) return false
+  if (unavailable || !previous.p50_month || !current.p50_month) return false
   const change = monthsBetween(previous.p50_month, current.p50_month)
   return body.change_months === change && body.direction === directionOf(change)
 }
 
-export function matchesRequest(body, expectedGroup, input, now) {
+export function matchesRequest(body: ApiResponse, input: Expected, now: number) {
   const { previous_reporting_month: prior, current_reporting_month: report } = body
-  if (!sameGroup(body.group, expectedGroup) || body.requested_basis !== input.basis ||
-      body.timing_defaulted !== (input.timing === undefined)) return false
+  if (!sameGroup(body.group, input.group) || body.requested_basis !== input.requestedBasis ||
+      body.timing_defaulted !== input.timingDefaulted) return false
   if (input.report !== undefined && input.report !== report) return false
   if (monthsBetween(prior, report) !== 1 || !validBasis(body)) return false
 
@@ -124,7 +133,7 @@ export function matchesRequest(body, expectedGroup, input, now) {
   }
 
   const { previous, current } = body
-  return previous !== null && current !== null &&
-    validForecast(previous, prior, body) && validForecast(current, report, body) &&
+  if (previous === null || current === null) return false
+  return validForecast(previous, prior, body) && validForecast(current, report, body) &&
     compatiblePair(previous, current) && validOutcome(body)
 }

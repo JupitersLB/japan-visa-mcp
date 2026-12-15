@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare, outputSchema } from '../src/comparison.ts'
+import { compare } from '../src/comparison.ts'
+import { createProvider } from '../src/endpoint.ts'
+import { outputSchema } from '../src/result.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
+
+function simulate(input, send = syntheticResponse) {
+  return compare(input, createProvider({ send }))
+}
 
 const query = {
   bureau: 'Tokyo',
@@ -19,7 +25,7 @@ for (const [report, previousReport, previousMonth, currentMonth, change, previou
 ]) {
   test('compares completion and remaining wait at the ' + report + ' cutoff', async () => {
     const submitted = ({ '2025-01': '2024-02', '2025-10': '2025-05' })[report] ?? query.submitted
-    const answer = await compare({ ...query, submitted, report }, syntheticResponse)
+    const answer = await simulate({ ...query, submitted, report })
     const { outcome } = outputSchema.parse(answer)
     assert.match(answer.source, /Synthetic.*Japan Visa Predictions/)
     assert.equal(outcome.status, 'compared')
@@ -56,7 +62,7 @@ for (const [input, reason] of [
   [{ report: '2025-01' }, 'unsupported_input'],
 ]) {
   test('abstains for ' + reason + ' with ' + JSON.stringify(input), async () => {
-    const answer = await compare({ ...query, ...input }, syntheticResponse)
+    const answer = await simulate({ ...query, ...input })
     assert.match(answer.source, /Synthetic/)
     assert.equal(answer.outcome.status, 'unavailable')
     assert.equal(answer.outcome.reason, reason)
@@ -66,7 +72,7 @@ for (const [input, reason] of [
 
 test('asks for the submission year without fetching reports', async () => {
   for (const submitted of ['02', 'February', 'Feb', 'feb.', 'Sept', 'Sep.', undefined]) {
-    const answer = await compare({ ...query, submitted }, () => assert.fail('unexpected lookup'))
+    const answer = await simulate({ ...query, submitted }, () => assert.fail('unexpected lookup'))
     assert.equal(answer.outcome.status, 'clarification')
     assert.equal(answer.outcome.reason, 'submission_required')
     assert.equal('changeMonths' in answer.outcome, false)
@@ -75,7 +81,7 @@ test('asks for the submission year without fetching reports', async () => {
 
 test('no implicit retries or local fallback on malformed evidence or a provider error', async () => {
   let count = 0
-  const malformed = await compare(query, async request => {
+  const malformed = await simulate(query, async request => {
     count++
     const payload = await (await syntheticResponse(request)).json()
     payload.current.provenance.model_version = 'other'
@@ -84,7 +90,7 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
   assert.equal(count, 1)
   assert.equal(malformed.outcome.reason, 'invalid_response')
   assert.ok(!('direction' in malformed.outcome))
-  const failure = await compare(query, () => {
+  const failure = await simulate(query, () => {
     count++
     throw new Error('sensitive data')
   })
@@ -96,7 +102,7 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
 test('unsupported values and ambiguous years need no simulated request', async () => {
   let reads = 0
   for (const patch of [{ submitted: 'February' }, { timing: 'noon' }, { basis: 'live' }, { report: '0001-01' }]) {
-    await compare({ ...query, ...patch }, () => { reads++ })
+    await simulate({ ...query, ...patch }, () => { reads++ })
   }
   assert.equal(reads, 0)
 })
@@ -104,7 +110,7 @@ test('unsupported values and ambiguous years need no simulated request', async (
 test('all submission timings and a selected reporting month reach the endpoint unchanged', async () => {
   const calls = []
   for (const timing of ['early', 'mid', 'late']) {
-    await compare({ ...query, timing }, request => {
+    await simulate({ ...query, timing }, request => {
       const params = new URL(request.url).searchParams
       calls.push([params.get('submission_timing'), params.get('reporting_month')])
       return syntheticResponse(request)

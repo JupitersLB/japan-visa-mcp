@@ -4,26 +4,30 @@ import { ask } from '../src/ask.ts'
 import { serverTransport, withClient } from '../src/client.ts'
 import { compare } from '../src/comparison.ts'
 import { describe } from '../src/describe.ts'
+import { createProvider } from '../src/endpoint.ts'
 import { fetchLive } from '../src/live.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
 
 const endpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02' }
-const live = { live: true }
+
+function compareLive(input, send, now) {
+  return compare(input, createProvider({ live: true, send, now }))
+}
 
 // A controlled substitute for the HTTPS response. No network traffic in the suite.
 async function fixture(url) {
   return syntheticResponse(new Request('https://synthetic.invalid/predictions/compare' + url.search))
 }
 
-test('live selects the public route once with no default month, timing or credential', async t => {
+test('live selects the public route once with no default month, timing or credential', async () => {
   // Keep the synthetic February 2026 report within the live freshness window.
-  t.mock.method(Date, 'now', () => Date.parse('2026-04-15T12:00:00Z'))
+  const now = () => Date.parse('2026-04-15T12:00:00Z')
   const reads = []
-  const result = await compare(question, request => fetchLive(request, async (url, options) => {
+  const result = await compareLive(question, request => fetchLive(request, async (url, options) => {
     reads.push({ url, options })
     return fixture(url)
-  }), live)
+  }), now)
   assert.equal(reads.length, 1)
   const [{ url, options }] = reads
   assert.equal(url.origin + url.pathname, endpoint)
@@ -43,15 +47,25 @@ test('live selects the public route once with no default month, timing or creden
   assert.doesNotMatch(describe(result), /synthetic|simulated/i)
 })
 
+test('an omitted live cutoff expires at the start of the fourth month in Japan', async () => {
+  const boundary = Date.parse('2026-06-01T00:00:00+09:00')
+  const send = request => fixture(new URL(request.url))
+  const before = await compareLive(question, send, () => boundary - 1)
+  const after = await compareLive(question, send, () => boundary)
+  assert.equal(before.outcome.status, 'compared')
+  assert.equal(after.outcome.reason, 'invalid_response')
+  assert.ok(!('changeMonths' in after.outcome))
+})
+
 test('live maps named groups and preserves explicit historical inputs', async () => {
   const calls = []
-  const result = await compare({
+  const result = await compareLive({
     ...question, bureau: 'Chubu Airport', category: 'status-change',
     timing: 'late', report: '2025-09', basis: 'reconstructed',
   }, async request => {
     calls.push(Object.fromEntries(new URL(request.url).searchParams))
     return new Response(null, { status: 503 })
-  }, live)
+  })
   assert.deepEqual(calls, [{
     location: 'chubu_airport', application_type: 'status_change', submitted_from: '2025-02',
     submission_timing: 'late', reporting_month: '2025-09', basis: 'reconstructed',
@@ -66,7 +80,7 @@ test('untrusted values and incomplete dates never trigger live requests', async 
     { submitted: 'Feb' }, { submitted: '2025-2' }, { report: '2026-13' }, { timing: 'mid&report=1' },
     { bureau: 'Tokyo?x=y' }, { category: 'other' }, { url: 'https://elsewhere.invalid/' },
   ]) {
-    const answer = await compare({ ...question, ...patch }, () => { calls++ }, live)
+    const answer = await compareLive({ ...question, ...patch }, () => { calls++ })
     assert.notEqual(answer.outcome.status, 'compared')
     assert.ok(!('direction' in answer.outcome))
   }
@@ -99,10 +113,10 @@ test('malformed, oversized, redirected, failed or timed out live calls fail clos
     }), json), 'provider_error'],
   ]) {
     let calls = 0
-    const result = await compare(question, request => fetchLive(request, () => {
+    const result = await compareLive(question, request => fetchLive(request, () => {
       calls++
       return answer()
-    }), live)
+    }))
     assert.equal(calls, 1)
     assert.equal(result.outcome.reason, reason)
     assert.ok(!('changeMonths' in result.outcome))
@@ -119,5 +133,5 @@ test('live stdio advertises network use and asks for the year before fetching', 
     const response = await ask(client, { ...question, submitted: 'February' })
     assert.equal(response.structuredContent.outcome.status, 'clarification')
     assert.match(response.content[0].text, /year and month/)
-  }, serverTransport(live))
+  }, serverTransport({ live: true }))
 })

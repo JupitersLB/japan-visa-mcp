@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { liveEndpoint, requestComparison } from '../src/endpoint.ts'
+import { createProvider, liveEndpoint } from '../src/endpoint.ts'
+import { parseQuestion } from '../src/question.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
 
 const input = { submitted: '2025-02', timing: 'mid', report: '2025-09', basis: 'auto' }
+
+function requestComparison({ live = false, ...fields }, send) {
+  const provider = createProvider({ live, send })
+  const question = parseQuestion({ bureau: 'Tokyo', category: 'permanent-residence', ...fields }, provider)
+  assert.ok(!question.error)
+  return provider.read(question)
+}
 
 async function reject(query, mutate) {
   const valid = await requestComparison(query, syntheticResponse)
@@ -43,7 +51,7 @@ test('live mode uses the fixed public route and checks the supplied group', asyn
   for (const item of [wire, wire.previous, wire.current]) Object.assign(item.group, group)
 
   const queries = []
-  const result = await requestComparison({ ...input, ...group, live: true }, request => {
+  const result = await requestComparison({ ...input, bureau: 'Osaka', category: 'status-change', live: true }, request => {
     const url = new URL(request.url)
     assert.equal(request.method, 'GET')
     assert.equal(url.origin + url.pathname, liveEndpoint)

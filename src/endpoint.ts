@@ -1,33 +1,54 @@
 import { apiResponse } from './api-response.ts'
-import { matchesRequest } from './evidence.ts'
-import { defaultTiming } from './fields.ts'
+import { matchesRequest, type Expected } from './evidence.ts'
+import type { Answer, Provider } from './provider.ts'
+import { serviceCode, type Question } from './question.ts'
 
 export const liveEndpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
-const fixtureEndpoint = 'https://synthetic.invalid/predictions/compare'
+export const fixtureEndpoint = 'https://synthetic.invalid/predictions/compare'
 
-// The transport is injected. The request can select only one of these two origins.
-export async function requestComparison(input, fetchResponse) {
-  const expected = {
-    location: input.location ?? 'tokyo',
-    application_type: input.application_type ?? 'permanent_residence',
-    submitted_from: input.submitted,
-    submission_timing: input.timing ?? defaultTiming,
+type Reply = Pick<Response, 'status' | 'json'> & { redirected?: boolean }
+export type Send = (request: Request) => Reply | Promise<Reply>
+
+interface Options {
+  live?: boolean
+  send: Send
+  now?: () => number
+}
+
+// Bind the route, freshness policy and transport once, outside the tool arguments.
+export function createProvider({ live = false, send, now = Date.now }: Options): Provider {
+  function read(question: Question) {
+    const { group, timingDefaulted, requestedBasis, report } = question
+    const expected = {
+      location: serviceCode(group.bureau),
+      application_type: serviceCode(group.category),
+      submitted_from: group.submitted,
+      submission_timing: group.timing,
+    }
+    const url = new URL(live ? liveEndpoint : fixtureEndpoint)
+    url.search = new URLSearchParams({ ...expected, basis: requestedBasis }).toString()
+    if (timingDefaulted) url.searchParams.delete('submission_timing')
+    if (report !== undefined) url.searchParams.set('reporting_month', report)
+
+    return requestComparison(url, { ...question, group: expected, live }, send, now)
   }
-  const url = new URL(input.live ? liveEndpoint : fixtureEndpoint)
-  url.search = new URLSearchParams({ ...expected, basis: input.basis })
-  if (input.timing === undefined) url.searchParams.delete('submission_timing')
-  if (input.report !== undefined) url.searchParams.set('reporting_month', input.report)
 
+  return { live, read }
+}
+
+async function requestComparison(
+  url: URL, expected: Expected, send: Send, now: () => number,
+): Promise<Answer> {
   let reply
   try {
-    reply = await fetchResponse(new Request(url, { redirect: 'error', credentials: 'omit' }))
+    reply = await send(new Request(url, { redirect: 'error', credentials: 'omit' }))
     if (reply.status !== 200 || reply.redirected) return { error: 'provider_error' }
   } catch {
     return { error: 'provider_error' }
   }
   try {
     const parsed = apiResponse.safeParse(await reply.json())
-    if (parsed.success && matchesRequest(parsed.data, expected, input, Date.now())) return parsed.data
+    if (parsed.success && matchesRequest(parsed.data, expected, now())) return parsed.data
   } catch {
     // Neither decoder errors nor upstream content belong in the tool's answer.
   }
