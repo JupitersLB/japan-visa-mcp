@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween, previousMonth } from '../src/calendar.ts'
+import {
+  afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween, previousMonth,
+} from '../src/calendar.ts'
 
 test('movement compares absolute dates, each wait uses its own report', () => {
   for (const [before, after, delta, direction, waits] of [
     ['2026-12', '2027-01', 1, 'later', [12, 12]],
     ['2027-01', '2026-12', -1, 'earlier', [13, 11]],
     ['2026-04', '2026-04', 0, 'unchanged', [4, 3]],
-  ]) {
+  ] as const) {
     assert.equal(monthsBetween(before, after), delta)
     assert.equal(directionOf(delta), direction)
     assert.deepEqual([monthsBetween('2025-12', before), monthsBetween('2026-01', after)], waits)

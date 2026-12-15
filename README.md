@@ -15,6 +15,7 @@ git clone --branch setup-mcp https://github.com/JupitersLB/japan-visa-mcp.git
 cd japan-visa-mcp
 corepack enable pnpm
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm run typecheck
 pnpm test
 pnpm run demo
 ```

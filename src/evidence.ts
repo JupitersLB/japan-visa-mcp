@@ -121,9 +121,9 @@ export function matchesRequest(body: ApiResponse, input: Expected, now: number) 
   if (monthsBetween(prior, report) !== 1 || !validBasis(body)) return false
 
   if (input.live && input.report === undefined) {
-    const stale = body.status === 'unavailable' && body.reason === 'stale_evidence'
-    const eligible = eligibleLatest(report, now)
-    if (stale === eligible) return false
+    const reportedStale = body.status === 'unavailable' && body.reason === 'stale_evidence'
+    const expectedStale = !eligibleLatest(report, now)
+    if (reportedStale !== expectedStale) return false
   }
 
   if (body.status === 'unavailable') {

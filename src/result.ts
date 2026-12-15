@@ -103,7 +103,7 @@ export function toolResult(outcome: Outcome, live: boolean): ToolResult {
   return outputSchema.parse({ source: live ? liveSource : offlineSource, outcome })
 }
 
-export function failure(
+export function localOutcome(
   reason: keyof typeof localErrors | 'submission_required',
   context?: Omit<Question, 'report'> & { currentReport?: string },
 ): Outcome {
@@ -119,7 +119,7 @@ export function failure(
 
 export function toOutcome(question: Question, answer: Answer, live: boolean): Outcome {
   const { report, ...identity } = question
-  if ('error' in answer) return failure(answer.error, { ...identity, currentReport: report })
+  if ('error' in answer) return localOutcome(answer.error, { ...identity, currentReport: report })
 
   const context = {
     ...identity,
@@ -146,7 +146,7 @@ export function toOutcome(question: Question, answer: Answer, live: boolean): Ou
 
   const { previous, current } = context
   if (previous?.remainingMonths == null || current?.remainingMonths == null) {
-    return failure('invalid_response')
+    return localOutcome('invalid_response')
   }
   return {
     ...context, status: 'compared', previous, current, resolvedBasis: answer.resolved_basis,

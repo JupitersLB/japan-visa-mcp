@@ -46,11 +46,15 @@ async function requestComparison(
   } catch {
     return { error: 'provider_error' }
   }
+
+  let body: unknown
   try {
-    const parsed = apiResponse.safeParse(await reply.json())
-    if (parsed.success && matchesRequest(parsed.data, expected, now())) return parsed.data
+    body = await reply.json()
   } catch {
     // Neither decoder errors nor upstream content belong in the tool's answer.
+    return { error: 'invalid_response' }
   }
-  return { error: 'invalid_response' }
+  const parsed = apiResponse.safeParse(body)
+  if (!parsed.success || !matchesRequest(parsed.data, expected, now())) return { error: 'invalid_response' }
+  return parsed.data
 }

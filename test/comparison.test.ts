@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { apiResponse } from '../src/api-response.ts'
 import { compare } from '../src/comparison.ts'
-import { createProvider } from '../src/endpoint.ts'
+import { createProvider, type Send } from '../src/endpoint.ts'
+import type { Provider } from '../src/provider.ts'
+import type { Question } from '../src/question.ts'
 import { outputSchema } from '../src/result.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
 
-function simulate(input, send = syntheticResponse) {
+function simulate(input: unknown, send: Send = syntheticResponse) {
   return compare(input, createProvider({ send }))
 }
 
@@ -22,9 +25,10 @@ for (const [report, previousReport, previousMonth, currentMonth, change, previou
   ['2025-09', '2025-08', '2025-11', '2025-11', 0, 3, 2],
   ['2025-10', '2025-09', '2025-12', '2025-11', -1, 3, 1],
   ['2025-01', '2024-12', '2025-01', '2025-03', 2, 1, 2],
-]) {
+] as const) {
   test('compares completion and remaining wait at the ' + report + ' cutoff', async () => {
-    const submitted = ({ '2025-01': '2024-02', '2025-10': '2025-05' })[report] ?? query.submitted
+    const submissions: Record<string, string> = { '2025-01': '2024-02', '2025-10': '2025-05' }
+    const submitted = submissions[report] ?? query.submitted
     const answer = await simulate({ ...query, submitted, report })
     const { outcome } = outputSchema.parse(answer)
     assert.match(answer.source, /Synthetic.*Japan Visa Predictions/)
@@ -60,7 +64,7 @@ for (const [input, reason] of [
   [{ report: '2025-13' }, 'unsupported_input'],
   [{ report: '2025-09\n' }, 'unsupported_input'],
   [{ report: '2025-01' }, 'unsupported_input'],
-]) {
+] as const) {
   test('abstains for ' + reason + ' with ' + JSON.stringify(input), async () => {
     const answer = await simulate({ ...query, ...input })
     assert.match(answer.source, /Synthetic/)
@@ -83,11 +87,13 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
   let count = 0
   const malformed = await simulate(query, async request => {
     count++
-    const payload = await (await syntheticResponse(request)).json()
+    const payload = apiResponse.parse(await (await syntheticResponse(request)).json())
+    assert.equal(payload.status, 'compared')
     payload.current.provenance.model_version = 'other'
     return Response.json(payload)
   })
   assert.equal(count, 1)
+  assert.equal(malformed.outcome.status, 'unavailable')
   assert.equal(malformed.outcome.reason, 'invalid_response')
   assert.ok(!('direction' in malformed.outcome))
   const failure = await simulate(query, () => {
@@ -95,6 +101,7 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
     throw new Error('sensitive data')
   })
   assert.equal(count, 2)
+  assert.equal(failure.outcome.status, 'unavailable')
   assert.equal(failure.outcome.reason, 'provider_error')
   assert.doesNotMatch(JSON.stringify(failure), /sensitive data/)
 })
@@ -102,13 +109,16 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
 test('unsupported values and ambiguous years need no simulated request', async () => {
   let reads = 0
   for (const patch of [{ submitted: 'February' }, { timing: 'noon' }, { basis: 'live' }, { report: '0001-01' }]) {
-    await simulate({ ...query, ...patch }, () => { reads++ })
+    await simulate({ ...query, ...patch }, () => {
+      reads++
+      throw new Error('unexpected lookup')
+    })
   }
   assert.equal(reads, 0)
 })
 
 test('all submission timings and a selected reporting month reach the endpoint unchanged', async () => {
-  const calls = []
+  const calls: (string | null)[][] = []
   for (const timing of ['early', 'mid', 'late']) {
     await simulate({ ...query, timing }, request => {
       const params = new URL(request.url).searchParams
@@ -117,4 +127,30 @@ test('all submission timings and a selected reporting month reach the endpoint u
     })
   }
   assert.deepEqual(calls, [['early', '2025-09'], ['mid', '2025-09'], ['late', '2025-09']])
+})
+
+test('the provider receives only canonical fields and cannot be selected by the caller', async () => {
+  const reads: Question[] = []
+  const provider: Provider = {
+    live: true,
+    async read(question) {
+      reads.push(question)
+      return { error: 'provider_error' }
+    },
+  }
+  const input = { bureau: 'TOKYO', category: 'permanent_residence', submitted: '2025-02' }
+  const rejected = await compare({ ...input, live: false }, provider)
+  assert.equal(rejected.outcome.status, 'unavailable')
+  assert.equal(rejected.outcome.reason, 'unsupported_input')
+  assert.equal(reads.length, 0)
+
+  const result = await compare(input, provider)
+  assert.deepEqual(reads, [{
+    group: { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', timing: 'mid' },
+    timingDefaulted: true, requestedBasis: 'auto', report: undefined,
+  }])
+  assert.match(result.source, /live/)
+  assert.equal(result.outcome.status, 'unavailable')
+  assert.equal(result.outcome.reason, 'provider_error')
+  assert.ok(!('changeMonths' in result.outcome))
 })

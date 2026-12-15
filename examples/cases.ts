@@ -7,7 +7,18 @@ const request = {
   report: '2025-09',
 }
 
-function example(name, fields, expected) {
+export interface Estimate {
+  change: number
+  waits: [number, number]
+  months: [string, string]
+  report?: string
+  basis?: 'published' | 'reconstructed'
+  fallback?: 'incompatible_model_versions' | 'missing_published_history'
+}
+
+type Fields = Partial<typeof request> & { basis?: 'published' | 'reconstructed' | 'auto' }
+
+function example(name: string, fields: Fields, expected: Estimate | { reason: string }) {
   return { name, input: { ...request, ...fields }, expected }
 }
 
@@ -25,10 +36,17 @@ export const cases = [
   example('reconstructed only', { basis: 'reconstructed', report: '2026-02' },
     { change: 0, waits: [3, 2], months: ['2026-04', '2026-04'], basis: 'reconstructed' }),
   example('version fallback', { report: '2026-01' },
-    { change: 1, waits: [3, 3], months: ['2026-03', '2026-04'], basis: 'reconstructed', fallback: 'incompatible_model_versions' }),
+    {
+      change: 1, waits: [3, 3], months: ['2026-03', '2026-04'],
+      basis: 'reconstructed', fallback: 'incompatible_model_versions',
+    }),
   example('archive fallback', { report: '2025-12' },
-    { change: 0, waits: [4, 3], months: ['2026-03', '2026-03'], basis: 'reconstructed', fallback: 'missing_published_history' }),
-  example('published versions differ', { report: '2026-01', basis: 'published' }, { reason: 'incompatible_model_versions' }),
+    {
+      change: 0, waits: [4, 3], months: ['2026-03', '2026-03'],
+      basis: 'reconstructed', fallback: 'missing_published_history',
+    }),
+  example('published versions differ', { report: '2026-01', basis: 'published' },
+    { reason: 'incompatible_model_versions' }),
   example('published unavailable', { report: '2025-12', basis: 'published' }, { reason: 'missing_published_history' }),
   example('replay unavailable', { report: '2025-08', basis: 'reconstructed' }, { reason: 'incomplete_evidence' }),
   example('cleared', { submitted: '2024-12' }, { reason: 'already_cleared' }),

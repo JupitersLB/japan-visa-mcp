@@ -13,6 +13,7 @@ test('known aliases resolve to the same group and preserve the default timing fl
     })
   }
   const explicit = parseQuestion({ ...group, timing: 'mid', report: '2025-01', basis: 'published' }, live)
+  assert.ok('group' in explicit)
   assert.equal(explicit.timingDefaulted, false)
   assert.equal(explicit.report, '2025-01')
   assert.equal(explicit.requestedBasis, 'published')
@@ -20,13 +21,13 @@ test('known aliases resolve to the same group and preserve the default timing fl
 
 test('a month alone needs a year, malformed dates and unexpected fields are rejected', () => {
   for (const submitted of ['  Sept. ', 'february', '9', '']) {
-    assert.equal(parseQuestion({ ...group, submitted }, live).error, 'submission_required')
+    assert.deepEqual(parseQuestion({ ...group, submitted }, live), { error: 'submission_required' })
   }
   for (const patch of [
     { submitted: '2025-1' }, { report: '2024-12' }, { report: '2025-02\n' },
     { category: 'status_change?extra=true' }, { live: true },
   ]) {
-    assert.equal(parseQuestion({ ...group, ...patch }, live).error, 'unsupported_input')
+    assert.deepEqual(parseQuestion({ ...group, ...patch }, live), { error: 'unsupported_input' })
   }
-  assert.equal(parseQuestion(group, { live: false }).error, 'unsupported_input')
+  assert.deepEqual(parseQuestion(group, { live: false }), { error: 'unsupported_input' })
 })

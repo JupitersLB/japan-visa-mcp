@@ -3,26 +3,26 @@ import { test } from 'node:test'
 import { ask, serverTransport, withClient } from '../src/client.ts'
 import { compare } from '../src/comparison.ts'
 import { describe } from '../src/describe.ts'
-import { createProvider } from '../src/endpoint.ts'
+import { createProvider, type Send } from '../src/endpoint.ts'
 import { fetchLive } from '../src/live.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
 
 const endpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02' }
 
-function compareLive(input, send, now) {
+function compareLive(input: unknown, send: Send, now?: () => number) {
   return compare(input, createProvider({ live: true, send, now }))
 }
 
 // A controlled substitute for the HTTPS response. No network traffic in the suite.
-async function fixture(url) {
+async function fixture(url: URL) {
   return syntheticResponse(new Request('https://synthetic.invalid/predictions/compare' + url.search))
 }
 
 test('live selects the public route once with no default month, timing or credential', async () => {
   // Keep the synthetic February 2026 report within the live freshness window.
   const now = () => Date.parse('2026-04-15T12:00:00Z')
-  const reads = []
+  const reads: { url: URL, options: RequestInit }[] = []
   const result = await compareLive(question, request => fetchLive(request, async (url, options) => {
     reads.push({ url, options })
     return fixture(url)
@@ -48,16 +48,17 @@ test('live selects the public route once with no default month, timing or creden
 
 test('an omitted live cutoff expires at the start of the fourth month in Japan', async () => {
   const boundary = Date.parse('2026-06-01T00:00:00+09:00')
-  const send = request => fixture(new URL(request.url))
+  const send: Send = request => fixture(new URL(request.url))
   const before = await compareLive(question, send, () => boundary - 1)
   const after = await compareLive(question, send, () => boundary)
   assert.equal(before.outcome.status, 'compared')
+  assert.equal(after.outcome.status, 'unavailable')
   assert.equal(after.outcome.reason, 'invalid_response')
   assert.ok(!('changeMonths' in after.outcome))
 })
 
 test('live maps named groups and preserves explicit historical inputs', async () => {
-  const calls = []
+  const calls: Record<string, string>[] = []
   const result = await compareLive({
     ...question, bureau: 'Chubu Airport', category: 'status-change',
     timing: 'late', report: '2025-09', basis: 'reconstructed',
@@ -70,6 +71,7 @@ test('live maps named groups and preserves explicit historical inputs', async ()
     submission_timing: 'late', reporting_month: '2025-09', basis: 'reconstructed',
   }])
   assert.match(describe(result), /Chubu Airport status change group/)
+  assert.equal(result.outcome.status, 'unavailable')
   assert.equal(result.outcome.reason, 'provider_error')
 })
 
@@ -79,7 +81,10 @@ test('untrusted values and incomplete dates never trigger live requests', async 
     { submitted: 'Feb' }, { submitted: '2025-2' }, { report: '2026-13' }, { timing: 'mid&report=1' },
     { bureau: 'Tokyo?x=y' }, { category: 'other' }, { url: 'https://elsewhere.invalid/' },
   ]) {
-    const answer = await compareLive({ ...question, ...patch }, () => { calls++ })
+    const answer = await compareLive({ ...question, ...patch }, () => {
+      calls++
+      throw new Error('unexpected lookup')
+    })
     assert.notEqual(answer.outcome.status, 'compared')
     assert.ok(!('direction' in answer.outcome))
   }
@@ -91,7 +96,10 @@ test('live transport only permits GET requests to the fixed comparison path', as
   for (const request of [
     new Request('https://www.jpvisapredict.com/other'), new Request(endpoint.replace('https:', 'http:')),
     new Request('https://example.invalid/api/predictions/compare'), new Request(endpoint, { method: 'POST' }),
-  ]) await assert.rejects(() => fetchLive(request, () => { sent++ }))
+  ]) await assert.rejects(() => fetchLive(request, () => {
+    sent++
+    throw new Error('unexpected request')
+  }))
   assert.equal(sent, 0)
 })
 
@@ -110,13 +118,14 @@ test('malformed, oversized, redirected, failed or timed out live calls fail clos
         controller.close()
       },
     }), json), 'provider_error'],
-  ]) {
+  ] as const) {
     let calls = 0
     const result = await compareLive(question, request => fetchLive(request, () => {
       calls++
       return answer()
     }))
     assert.equal(calls, 1)
+    assert.equal(result.outcome.status, 'unavailable')
     assert.equal(result.outcome.reason, reason)
     assert.ok(!('changeMonths' in result.outcome))
     assert.doesNotMatch(JSON.stringify(result), /private details|synthetic|elsewhere/i)
@@ -126,9 +135,9 @@ test('malformed, oversized, redirected, failed or timed out live calls fail clos
 test('live stdio advertises network use and asks for the year before fetching', { timeout: 10000 }, async () => {
   await withClient(async (client, tools) => {
     assert.equal(tools.length, 1)
-    assert.equal(tools[0].annotations.openWorldHint, true)
-    assert.equal(tools[0].annotations.readOnlyHint, true)
-    assert.match(tools[0].description, /www\.jpvisapredict\.com/)
+    assert.equal(tools[0].annotations?.openWorldHint, true)
+    assert.equal(tools[0].annotations?.readOnlyHint, true)
+    assert.match(tools[0].description ?? '', /www\.jpvisapredict\.com/)
     const response = await ask(client, { ...question, submitted: 'February' })
     assert.equal(response.structuredContent.outcome.status, 'clarification')
     assert.match(response.content[0].text, /year and month/)

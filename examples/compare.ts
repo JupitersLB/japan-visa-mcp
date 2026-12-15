@@ -6,15 +6,15 @@ const demoCases = new Set([
   'cleared', 'no prior', 'different methods', 'missing year',
 ])
 
-function questions(mode: string, args: string[]) {
+function questions(mode: string, args: string[]): Record<string, unknown>[] | null {
   if (mode === 'demo' && args.length === 0) {
     return cases.filter(({ name }) => demoCases.has(name)).map(({ input }) => input)
   }
   if (!['demo', 'live'].includes(mode) || args.length !== 1) return null
   try {
-    const question = JSON.parse(args[0])
+    const question: unknown = JSON.parse(args[0])
     if (!question || typeof question !== 'object' || Array.isArray(question)) return null
-    return [question]
+    return [{ ...question }]
   } catch {
     return null
   }
@@ -34,7 +34,9 @@ if (!inputs) {
         const { content, structuredContent } = await ask(client, input)
         console.log(content[0].text)
         if (args.length) console.log(JSON.stringify(structuredContent, null, 2))
-        if (live && ['provider_error', 'invalid_response'].includes(structuredContent.outcome.reason)) {
+        const { outcome } = structuredContent
+        if (live && outcome.status === 'unavailable' &&
+            ['provider_error', 'invalid_response'].includes(outcome.reason)) {
           process.exitCode = 1
         }
       }
