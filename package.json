@@ -9,7 +9,8 @@
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
     "demo": "node examples/demo.ts",
-    "start": "node src/server.ts"
+    "start": "node src/server.ts",
+    "benchmark": "node benchmark/run.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.5.0",

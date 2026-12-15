@@ -45,3 +45,11 @@ Try these combinations with the Tokyo permanent residence group above.
 A positive `changeMonths` means later, a negative value means earlier and zero means unchanged. Each snapshot includes its reporting month, estimated completion month, method, provenance, observed activity and an optional p20–p80 band. A change in activity alone cannot explain why an estimate moved.
 
 When the evidence is incomplete or incompatible, the result gives a reason and omits the delta. Forecast accuracy is outside the scope of these examples. Read about the upstream [forecasting methodology](https://www.jpvisapredict.com/methodology).
+
+## How it works
+
+Follow [one request through the server](docs/architecture.md) or [compare the two designs and their measured costs](docs/benchmark.md). Run the local benchmark after `pnpm install --frozen-lockfile --ignore-scripts`.
+
+```sh
+pnpm run benchmark
+```
