@@ -10,14 +10,15 @@ A comparison answers one question about a group. It reports how the **estimated 
 flowchart TD
     A["Assistant or example client"] <-->|"MCP over stdio"| B["Read-only comparison tool"]
     B --> C["Check group, timing, cutoff and basis"]
-    C --> D{"Server mode"}
+    C -->|"Incomplete or unsupported"| I["Structured result and short explanation"]
+    C -->|"Valid question"| D{"Server mode"}
     D -->|"Default"| E["In-memory synthetic response"]
     D -->|"--live"| F["Public Japan Visa Predictions comparison route"]
     F --> G["Private API selects two snapshots or reconstructs both cutoffs"]
     G --> F
     F --> H["Validate both reports and check arithmetic"]
     E --> H
-    H --> I["Structured evidence and short explanation"]
+    H --> I
     I --> B
 ```
 
@@ -25,7 +26,20 @@ The [server](../src/server.ts) selects its transport at startup. The caller cann
 
 - The default [simulator](../src/synthetic-api.ts) returns invented reports in memory. It requires no credentials or network access.
 - With `--live`, the [transport](../src/live.ts) uses the website’s public HTTPS comparison route. It sends no credentials and rejects redirects. One request has a 15-second deadline and a 64 KiB decoded body limit. There are no retries or automatic switches to demo data.
-- The [adapter](../src/endpoint.ts) checks both kinds of response against the same schema and consistency rules. The [tool](../src/comparison.ts) presents the returned values. The upstream service owns all forecasting, publication and reconstruction. No prediction engine or copy of the source dataset ships here.
+- The [adapter](../src/endpoint.ts) checks both kinds of response against the same schema and consistency rules. The upstream service owns all forecasting, publication and reconstruction. No prediction engine or copy of the source dataset ships here.
+
+### Where a change belongs
+
+| Responsibility | Code |
+| --- | --- |
+| Register the tool, choose a provider and disclose network access | [server](../src/server.ts) and [tool](../src/tool.ts) |
+| Validate inputs and select canonical group names before a lookup | [question](../src/question.ts) and [shared fields](../src/fields.ts) |
+| Ask the selected provider once | [comparison](../src/comparison.ts), [provider interface](../src/provider.ts) and [endpoint](../src/endpoint.ts) |
+| Check the upstream JSON shape, then validate identity, provenance and arithmetic | [API response](../src/api-response.ts), [evidence](../src/evidence.ts) and [calendar](../src/calendar.ts) |
+| Present only validated fields to clients | [result](../src/result.ts) and [explanation](../src/describe.ts) |
+| Change synthetic facts or encode a simulated response | [fixtures](../src/fixtures.ts) and [simulator](../src/synthetic-api.ts) |
+
+The provider accepts a normalised question. Its transport takes a single request and returns a response. Tests can substitute the transport and clock without changing the tool, touching global time or calling the service. The SDK validates the final structure, while the explanation reads the same result.
 
 ## One request, two cutoffs
 
@@ -98,6 +112,8 @@ Calendar arithmetic uses `12 × year + month`. Subtract the previous estimate fr
 
 ### When there is no comparison
 
-An unavailable response reports a reason and the affected cutoff. Where supplied, both sides retain the estimates, counts, limitations and provenance. A cleared group carries `clearanceMonth` and zero remaining months on that side. There is no movement or direction.
+An unavailable response reports a reason and, when the service identifies one, the affected cutoff. Where supplied, both sides retain the estimates, counts, limitations and provenance. A cleared group carries `clearanceMonth` and zero remaining months on that side. There is no movement or direction.
+
+Missing or incompatible publication history in `published` mode produces `missing_published_history` or `incompatible_model_versions`. When `auto` uses reconstruction, the same code appears in `fallbackReason` alongside the reconstructed pair. An unavailable comparison never implies an unchanged forecast.
 
 Invalid JSON or inconsistent evidence becomes `invalid_response`. A failed request, timeout, redirect, unexpected content type or oversized reply becomes `provider_error`. The tool never returns the upstream error body. Malformed tool arguments may fail SDK validation before the handler runs.

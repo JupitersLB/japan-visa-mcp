@@ -1,0 +1,41 @@
+# Contributing to Japan Visa MCP
+
+Start with the [offline example](README.md#try-it). The project uses Node.js 24 (24.12.0 or newer in the 24.x line), pnpm, TypeScript modules and the built-in Node test runner.
+
+## Check a change
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run check
+```
+
+`pnpm run check` runs `git diff --check HEAD` for whitespace errors in tracked changes, then `pnpm run typecheck`, the test suite and the offline benchmark. The benchmark checks answers before timing them. It fails on an incorrect answer and has no machine-specific latency threshold. Stage new files before the final check so Git includes them.
+
+| While working on | Focused check |
+| --- | --- |
+| Group names, input defaults or monthly cutoffs | `node --test test/question.test.ts test/calendar.test.ts` |
+| Requests, evidence, provenance or transport errors | `node --test test/endpoint.test.ts test/live.test.ts` |
+| Tool output and the CLI | `node --test test/comparison.test.ts test/stdio.test.ts test/cli.test.ts` |
+| Scoring or measurements | `node --test test/score.test.ts` and `pnpm run benchmark --samples` |
+
+The live transport tests use controlled responses. Do not require network access or credentials for the test suite. Use `pnpm run demo` to read the explanations a client receives.
+
+## Code conventions
+
+- Write TypeScript that Node can run directly. Use `import type` for types and keep the explicit `.ts` extension in relative imports. There is no build step.
+- Run `pnpm run typecheck` for strict checks across the server, clients, tests and benchmark. Infer types from the validation schemas. Check untrusted values at runtime before using them.
+- Follow [.editorconfig](.editorconfig). Use UTF-8, LF, two spaces, single quotes and no trailing semicolons. Aim for 120 characters or fewer per TypeScript line.
+- Use named exports. Group Node imports, packages and local modules in that order. Use camelCase in TypeScript and keep public API field names at the boundary that owns them.
+- Keep a function focused on one decision. Name units and dates precisely, such as `changeMonths`, `generatedAt` and `deadlineMs`. Document the reason for an unusual rule.
+- Pass the provider to the tool and the transport and clock to the provider. Keep calendar calculations and evidence checks deterministic. Only [the live transport](src/live.ts) makes network calls.
+- Share vocabulary and defaults in [fields.ts](src/fields.ts). Define the external JSON shapes independently for the [upstream API](src/api-response.ts) and [MCP client](src/result.ts). Map accepted fields explicitly. Never forward an unchecked response or error body.
+- Keep stdout available for the MCP protocol in server processes. The example client owns terminal output.
+
+## Changing behaviour
+
+1. Write down the expected answer for the affected group and reports. For a new example, add invented observations to [fixtures.ts](src/fixtures.ts) and calculate the expected result independently in [cases.ts](examples/cases.ts).
+2. Cover the successful path and a case where the tool must withhold a comparison. For a contract change, exercise discovery, structured content and the readable answer through [the stdio client](test/stdio.test.ts).
+3. Keep live and synthetic sources distinct. Test that unsuitable input triggers zero requests, a supported question triggers one, and transport failures give a safe reason. Preserve the distinction between a missing publication and an estimate reconstructed later.
+4. Update [the request flow](docs/architecture.md) and runnable examples when their behaviour changes. For new measurements, record the revision, environment, sample sizes and limitations alongside the command.
+
+Use only invented data in examples and tests. Leave out personal information, credentials, captured service responses and private forecasting code. The upstream service owns the forecasts.
