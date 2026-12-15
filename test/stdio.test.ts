@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cases } from '../examples/cases.ts'
-import { ask } from '../src/ask.ts'
-import { withClient } from '../src/client.ts'
+import { ask, withClient } from '../src/client.ts'
 
 test('discover and call the read-only comparison over stdio', { timeout: 15000 }, async t => {
   await withClient(async (client, tools) => {

@@ -8,8 +8,8 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
-    "demo": "node examples/demo.ts",
-    "live": "node examples/live.ts",
+    "demo": "node examples/compare.ts demo",
+    "live": "node examples/compare.ts live",
     "start": "node src/server.ts",
     "benchmark": "node benchmark/run.ts"
   },

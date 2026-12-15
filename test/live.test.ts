@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ask } from '../src/ask.ts'
-import { serverTransport, withClient } from '../src/client.ts'
+import { ask, serverTransport, withClient } from '../src/client.ts'
 import { compare } from '../src/comparison.ts'
 import { describe } from '../src/describe.ts'
 import { createProvider } from '../src/endpoint.ts'
