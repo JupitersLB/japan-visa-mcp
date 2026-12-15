@@ -95,7 +95,7 @@ Each pair must match the question and the requested timing. The response must id
 | `reconstructed` | One data revision, build and generation time for both estimates. Release IDs and publication details are null. Corrections can affect either estimate. |
 | `auto` | Prefer a verified published pair. Reconstruction requires `missing_published_history` or `incompatible_model_versions` as the fallback reason. |
 
-Only projected estimates on both sides allow movement. The adapter checks generation against the end of the reporting month in Japan, uses the later cutoff for a shared reconstruction, and checks uncertainty-band order. It rejects mixed provenance, incompatible pairs, silent changes of an explicit basis and inconsistent calendar arithmetic. The client can check internal consistency. Only the service can verify the underlying archive.
+Only projected estimates on both sides allow movement. The adapter checks generation against the end of the reporting month in Japan, uses the later cutoff for a shared reconstruction, and checks uncertainty-band order. In live mode, neither report can have a generation or publication time later than the client's clock when it receives the response, even for a historical query. It rejects mixed provenance, incompatible pairs, silent changes of an explicit basis and inconsistent calendar arithmetic. The client can check internal consistency. Only the service can verify the underlying archive.
 
 ### Reading the result
 

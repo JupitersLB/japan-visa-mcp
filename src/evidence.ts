@@ -31,6 +31,13 @@ function validProvenance(provenance: ApiSide['provenance'], report: string, comp
   return release_kind !== 'monthly' && supersedes !== null && supersedes !== release_id
 }
 
+function availableBy({ provenance }: ApiSide, now: number) {
+  // Compare with the receiving clock at its millisecond precision. Generation
+  // cannot follow publication, which validProvenance checks at full API precision.
+  const { generated_at, published_at } = provenance
+  return Date.parse(generated_at) <= now && (published_at === null || Date.parse(published_at) <= now)
+}
+
 function validForecast(side: ApiSide, report: string, comparison: ApiResponse) {
   if (side.reporting_month !== report || side.group.submitted_from > report) return false
   if (!sameGroup(side.group, comparison.group) || !validProvenance(side.provenance, report, comparison)) {
@@ -134,6 +141,7 @@ export function matchesRequest(body: ApiResponse, input: Expected, now: number) 
 
   const { previous, current } = body
   if (previous === null || current === null) return false
+  if (input.live && (!availableBy(previous, now) || !availableBy(current, now))) return false
   return validForecast(previous, prior, body) && validForecast(current, report, body) &&
     compatiblePair(previous, current) && validOutcome(body)
 }

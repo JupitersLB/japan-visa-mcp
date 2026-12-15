@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { apiResponse, type ApiResponse } from '../src/api-response.ts'
 import { ask, serverTransport, withClient } from '../src/client.ts'
 import { compare } from '../src/comparison.ts'
 import { describe } from '../src/describe.ts'
@@ -55,6 +56,42 @@ test('an omitted live cutoff expires at the start of the fourth month in Japan',
   assert.equal(after.outcome.status, 'unavailable')
   assert.equal(after.outcome.reason, 'invalid_response')
   assert.ok(!('changeMonths' in after.outcome))
+})
+
+test('live evidence must already exist when the client receives it, even at an explicit cutoff', async () => {
+  const now = () => Date.parse('2026-04-01T00:00:00Z')
+  const future = '2026-04-01T09:00:00.001+09:00'
+  type Compared = Extract<ApiResponse, { status: 'compared' }>
+  const mutations: [string, (body: Compared) => void][] = [
+    ['reconstructed', body => {
+      body.previous.provenance.generated_at = future
+      body.current.provenance.generated_at = future
+    }],
+    ['published', body => { body.previous.provenance.published_at = future }],
+    ['published', body => { body.current.provenance.published_at = future }],
+  ]
+  for (const [basis, mutate] of mutations) {
+    const input = { ...question, report: '2026-02', basis }
+    const answer = await compareLive(input, async request => {
+      const response = await fixture(new URL(request.url))
+      const body = apiResponse.parse(await response.json())
+      assert.equal(body.status, 'compared')
+      mutate(body)
+      return Response.json(body)
+    }, now)
+    assert.equal(answer.outcome.status, 'unavailable')
+    assert.equal(answer.outcome.reason, 'invalid_response', String(mutate))
+    assert.ok(!('direction' in answer.outcome))
+    assert.ok(!('changeMonths' in answer.outcome))
+  }
+})
+
+test('the live clock can coincide with publication at millisecond precision', async () => {
+  const input = { ...question, report: '2026-02', basis: 'published' }
+  const now = () => Date.parse('2026-03-10T10:00:00Z')
+  const answer = await compareLive(input, request => fixture(new URL(request.url)), now)
+  assert.equal(answer.outcome.status, 'compared')
+  assert.equal(answer.outcome.current.provenance.publishedAt, '2026-03-10T10:00:00Z')
 })
 
 test('live maps named groups and preserves explicit historical inputs', async () => {

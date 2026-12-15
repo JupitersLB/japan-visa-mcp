@@ -20,7 +20,7 @@ type Compared = Extract<ApiResponse, { status: 'compared' }>
 type Mutation = (body: Compared) => void
 
 function requestComparison({ live = false, ...fields }: Query, send: Send) {
-  const provider = createProvider({ live, send })
+  const provider = createProvider({ live, send, now: () => Date.parse('2026-04-01T00:00:00Z') })
   const question = parseQuestion({ bureau: 'Tokyo', category: 'permanent-residence', ...fields }, provider)
   assert.ok('group' in question)
   return provider.read(question)
