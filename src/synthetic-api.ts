@@ -1,15 +1,11 @@
 import { createHash } from 'node:crypto'
-
+import { previousMonth } from './calendar.ts'
+import { fixtureEndpoint } from './endpoint.ts'
+import { defaultTiming, limitsFor } from './fields.ts'
 import {
   cleared, latestReport, observedByReport, otherPublishedBySubmission,
   publishedByReport, reconstructedByReport,
 } from './fixtures.ts'
-
-function previousMonth(value: string) {
-  const [year, month] = value.split('-').map(Number)
-  return String(month === 1 ? year - 1 : year).padStart(4, '0') + '-' +
-    String(month === 1 ? 12 : month - 1).padStart(2, '0')
-}
 
 function digest(label: string) {
   return createHash('sha256').update('offline example ' + label).digest('hex')
@@ -41,16 +37,19 @@ function forecast(group, source, { report, median = null, wait = null, low = nul
   }
 }
 
+function evidence(resolved_basis = null, fallback_reason = null, previous = null, current = null) {
+  return { resolved_basis, fallback_reason, previous, current, limitations: limitsFor(resolved_basis) }
+}
+
 export async function syntheticResponse(request: Request) {
   const { origin, pathname, searchParams: query } = new URL(request.url)
-  if (request.method !== 'GET' || origin !== 'https://synthetic.invalid' ||
-      pathname !== '/predictions/compare') return new Response(null, { status: 404 })
+  if (request.method !== 'GET' || origin + pathname !== fixtureEndpoint) return new Response(null, { status: 404 })
 
   const report = query.get('reporting_month') ?? latestReport
   const prior = previousMonth(report)
   const basis = query.get('basis')
   const submitted = query.get('submitted_from')
-  const timing = query.get('submission_timing') ?? 'mid'
+  const timing = query.get('submission_timing') ?? defaultTiming
   const group = {
     location: query.get('location'), application_type: query.get('application_type'),
     submitted_from: submitted, submission_timing: timing,
@@ -58,14 +57,6 @@ export async function syntheticResponse(request: Request) {
   const common = {
     group, requested_basis: basis, timing_defaulted: !query.has('submission_timing'),
     previous_reporting_month: prior, current_reporting_month: report,
-  }
-
-  function evidence(resolved_basis = null, fallback_reason = null, previous = null, current = null) {
-    const limitations = ['group_estimate_only']
-    if (resolved_basis === 'reconstructed') {
-      limitations.push('reconstruction_only', 'historical_corrections_possible')
-    }
-    return { resolved_basis, fallback_reason, previous, current, limitations }
   }
 
   function unavailable(reason, reporting_month = report, sides = evidence()) {

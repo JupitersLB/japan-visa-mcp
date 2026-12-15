@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween } from '../src/calendar.ts'
+import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween, previousMonth } from '../src/calendar.ts'
 
 test('movement compares absolute dates, each wait uses its own report', () => {
   for (const [before, after, delta, direction, waits] of [
@@ -34,4 +34,9 @@ test('timestamp comparisons honour offsets and microseconds within one milliseco
   assert.equal(compareInstants(utc, '2027-01-01T00:00:00.123000+09:00'), 0)
   assert.ok(compareInstants(utc, '2027-01-01T00:00:00.123001+09:00') < 0)
   assert.ok(compareInstants(utc, '2026-12-31T15:00:00.122999Z') > 0)
+})
+
+test('the previous report crosses January without losing leading zeroes', () => {
+  assert.equal(previousMonth('2026-01'), '2025-12')
+  assert.equal(previousMonth('0001-02'), '0001-01')
 })

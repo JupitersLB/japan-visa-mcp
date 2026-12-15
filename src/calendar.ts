@@ -7,6 +7,12 @@ function monthIndex(value: string) {
   return year * 12 + number
 }
 
+export function previousMonth(value: string) {
+  const [year, month] = value.split('-').map(Number)
+  return String(month === 1 ? year - 1 : year).padStart(4, '0') + '-' +
+    String(month === 1 ? 12 : month - 1).padStart(2, '0')
+}
+
 export function monthsBetween(from: string, to: string) {
   return monthIndex(to) - monthIndex(from)
 }
