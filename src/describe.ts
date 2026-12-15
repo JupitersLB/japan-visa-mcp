@@ -1,4 +1,4 @@
-import { reasons } from './endpoint.ts'
+import { reasons } from './fields.ts'
 
 function explainBasis(outcome) {
   if (!outcome.resolvedBasis) return ''

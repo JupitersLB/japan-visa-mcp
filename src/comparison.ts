@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { basis, count, evidenceProblem, fallback, identifier, limitations, month, reasons, requestComparison, resolved, timing } from './endpoint.ts'
+import { requestComparison } from './endpoint.ts'
+import {
+  basis, count, defaultBasis, defaultTiming, direction, evidenceProblem, fallbackReason,
+  forecastStatus, identifier, limitations, localErrors, month, observationScope, reasons,
+  releaseKind, resolvedBasis, timing,
+} from './fields.ts'
 
 const offlineSource = 'Synthetic fixtures for Japan Visa Predictions'
 const liveSource = 'Japan Visa Predictions (live)'
@@ -31,23 +36,23 @@ export const inputSchema = z.strictObject({
 const snapshot = z.strictObject({
   group,
   report: month,
-  status: z.enum(['projected', 'cleared', 'unavailable']),
+  status: forecastStatus,
   completionMonth: month.nullable(),
   reason: evidenceProblem.nullable(),
   remainingMonths: count.nullable(),
   observed: z.strictObject({
-    scope: z.literal('location_application_type'), received: count, completed: count, pending: count,
+    scope: observationScope, received: count, completed: count, pending: count,
   }).nullable(),
   method: z.strictObject({ id: z.literal('M7'), version: identifier, signature: identifier }),
   provenance: z.strictObject({
     kind: z.enum(['synthetic', 'live']),
-    basis: resolved,
+    basis: resolvedBasis,
     reference: identifier,
     datasetRevision: identifier,
     buildId: identifier,
     releaseId: identifier.nullable(),
     releaseRevision: z.int().positive().nullable(),
-    releaseKind: z.enum(['monthly', 'correction', 'model_revision']).nullable(),
+    releaseKind: releaseKind.nullable(),
     supersedes: identifier.nullable(),
     generatedAt: z.string(),
     publishedAt: z.string().nullable(),
@@ -58,14 +63,8 @@ const snapshot = z.strictObject({
 const evidence = {
   group, timingDefaulted: z.boolean(), requestedBasis: basis,
   previousReport: month, currentReport: month,
-  resolvedBasis: resolved.nullable(), fallbackReason: fallback.nullable(),
+  resolvedBasis: resolvedBasis.nullable(), fallbackReason: fallbackReason.nullable(),
   previous: snapshot, current: snapshot, limitations,
-}
-const errors = {
-  unsupported_input: 'Check the bureau, category, submission timing and YYYY-MM dates. ' +
-    'A selected report must be at or after submission.',
-  provider_error: 'The comparison request failed.',
-  invalid_response: 'The comparison evidence failed validation.',
 }
 
 export const outputSchema = z.strictObject({
@@ -74,9 +73,9 @@ export const outputSchema = z.strictObject({
     z.strictObject({
       status: z.literal('compared'),
       ...evidence,
-      resolvedBasis: resolved,
+      resolvedBasis: resolvedBasis,
       changeMonths: z.int(),
-      direction: z.enum(['earlier', 'unchanged', 'later']),
+      direction,
       previousRemainingMonths: count,
       currentRemainingMonths: count,
       message: z.string(),
@@ -84,7 +83,7 @@ export const outputSchema = z.strictObject({
     z.strictObject({
       status: z.literal('unavailable'),
       ...z.object(evidence).partial().shape,
-      reason: z.enum([...Object.keys(reasons), ...Object.keys(errors)]),
+      reason: z.enum([...Object.keys(reasons), ...Object.keys(localErrors)]),
       affectedReport: month.optional(),
       clearanceMonth: month.optional(),
       message: z.string(),
@@ -126,12 +125,12 @@ function code(label: string) {
 export async function compare(input: unknown, fetchResponse, { live = false } = {}) {
   const result = outcome => outputSchema.parse({ source: live ? liveSource : offlineSource, outcome })
   const failure = (reason, context = {}) => result({
-    ...context, status: 'unavailable', reason, message: errors[reason],
+    ...context, status: 'unavailable', reason, message: localErrors[reason],
   })
 
   const parsed = inputSchema.safeParse(input)
   if (!parsed.success) return failure('unsupported_input')
-  const { bureau, category, timing, submitted, report, basis = 'auto' } = parsed.data
+  const { bureau, category, timing, submitted, report, basis = defaultBasis } = parsed.data
   const submission = submitted?.trim()
   const monthName = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|jun(e)?|jul(y)?|aug(ust)?|sep(t|tember)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i
   if (!submission || /^[0-9]{1,2}$/.test(submission) || monthName.test(submission)) {
@@ -146,7 +145,7 @@ export async function compare(input: unknown, fetchResponse, { live = false } = 
   const selected = {
     bureau: bureaus.find(value => code(value) === code(bureau)),
     category: categories.find(value => code(value) === code(category)),
-    submitted, timing: timing ?? 'mid',
+    submitted, timing: timing ?? defaultTiming,
   }
   const requested = group.safeParse(selected)
   if (!requested.success || (!live && (selected.bureau !== 'Tokyo' || selected.category !== 'permanent-residence')) ||

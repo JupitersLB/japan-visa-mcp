@@ -54,7 +54,7 @@ test('live mode uses the fixed public route and checks the supplied group', asyn
   assert.deepEqual(queries, [{
     ...group, submitted_from: '2025-02', submission_timing: 'mid', reporting_month: '2025-09', basis: 'auto',
   }])
-  assert.equal(result, wire)
+  assert.deepEqual(result, wire)
   assert.deepEqual(await requestComparison({ ...input, live: true }, () => Response.json(wire)),
     { error: 'invalid_response' })
 })
