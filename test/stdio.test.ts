@@ -25,6 +25,12 @@ test('discover and call the read-only comparison over stdio', { timeout: 15000 }
           assert.equal(outcome.reason, expected.reason)
           assert.ok(text.includes(outcome.message))
           assert.ok(!('changeMonths' in outcome))
+          assert.ok(!('direction' in outcome))
+          if (name === 'cleared') {
+            assert.equal(outcome.clearanceMonth, '2025-08')
+            assert.equal(outcome.affectedReport, '2025-08')
+            assert.match(text, /modelled group queue/)
+          }
           assert.doesNotMatch(text, /months? (earlier|later)|unchanged/)
           return
         }
@@ -32,7 +38,20 @@ test('discover and call the read-only comparison over stdio', { timeout: 15000 }
         assert.equal(outcome.changeMonths, expected.change)
         assert.deepEqual([outcome.previousRemainingMonths, outcome.currentRemainingMonths], expected.waits)
         assert.deepEqual([outcome.previous.completionMonth, outcome.current.completionMonth], expected.months)
-        assert.equal(outcome.current.report, input.report)
+        assert.equal(outcome.current.report, expected.report ?? input.report)
+        assert.equal(outcome.requestedBasis, input.basis ?? 'auto')
+        assert.equal(outcome.resolvedBasis, expected.basis ?? 'published')
+        assert.equal(outcome.fallbackReason, expected.fallback ?? null)
+        assert.equal(outcome.timingDefaulted, input.timing === undefined)
+        assert.equal(outcome.direction, expected.change === 0 ? 'unchanged' : expected.change > 0 ? 'later' : 'earlier')
+        if (expected.basis === 'reconstructed') {
+          assert.match(text, /reconstructed.*corrections/)
+          assert.doesNotMatch(text, /Simulated published estimates/)
+          if (expected.fallback === 'incompatible_version') assert.match(text, /versions differ/)
+          if (expected.fallback === 'missing_published_history') assert.match(text, /published estimate is missing/)
+        } else {
+          assert.match(text, /Simulated published estimates/)
+        }
         assert.ok(text.includes(expected.waits.join(' → ')))
         assert.match(text, expected.change === 0 ? /unchanged/ : expected.change > 0 ? /later/ : /earlier/)
         for (const snapshot of [outcome.previous, outcome.current]) {
@@ -40,6 +59,19 @@ test('discover and call the read-only comparison over stdio', { timeout: 15000 }
           assert.ok(text.includes(snapshot.completionMonth))
           assert.ok(text.includes(snapshot.method.id))
           assert.equal(snapshot.provenance.kind, 'synthetic')
+          assert.equal(snapshot.method.id, 'M7')
+          assert.equal(snapshot.observed.scope, 'bureau_application_type')
+          assert.equal(snapshot.provenance.basis, outcome.resolvedBasis)
+          assert.ok(snapshot.provenance.generatedAt)
+          if (expected.basis === 'reconstructed') {
+            assert.equal(snapshot.provenance.publishedAt, null)
+            assert.equal(snapshot.provenance.releaseId, null)
+            assert.equal(snapshot.provenance.datasetRevision, 'example-replay-3')
+          } else {
+            assert.ok(snapshot.provenance.publishedAt)
+            assert.equal(snapshot.provenance.releaseId, 'example-' + snapshot.report)
+            assert.equal(snapshot.provenance.releaseRevision, '1')
+          }
         }
         if (name === 'unchanged') {
           assert.equal(outcome.previous.observed.completed, 57)

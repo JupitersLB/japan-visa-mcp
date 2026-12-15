@@ -48,6 +48,7 @@ const forecast = z.strictObject({
   model_version: identifier,
   source: z.literal('synthetic'),
   provenance: resolved,
+  release_status: z.literal('complete').nullable(),
   release_id: identifier.nullable(),
   release_revision: identifier.nullable(),
   dataset_revision: identifier,
@@ -95,9 +96,11 @@ function validForecast(side: z.infer<typeof forecast>, report: string, body: z.i
   if (side.p80_month && side.p80_month < side.p50_month) return false
 
   if (side.provenance === 'reconstructed') {
-    return side.published_at === null && side.release_id === null && side.release_revision === null
+    return side.release_status === null && side.published_at === null &&
+      side.release_id === null && side.release_revision === null
   }
-  return side.release_id !== null && side.release_revision !== null && side.published_at !== null &&
+  return side.release_status === 'complete' && side.release_id !== null &&
+    side.release_revision !== null && side.published_at !== null &&
     Date.parse(side.generated_at) <= Date.parse(side.published_at)
 }
 
@@ -110,6 +113,7 @@ function consistent(body, expected, input) {
   if (body.status === 'unavailable') {
     const { reporting_month: affected, clearance_month: cleared } = body.reason_params
     if (affected !== prior && affected !== report) return false
+    if (body.reason_code === 'group_not_submitted' && affected >= expected.submitted_from) return false
     if (body.reason_code === 'missing_previous' && affected !== prior) return false
     if (body.reason_code === 'missing_current' && affected !== report) return false
     return body.reason_code === 'already_cleared'

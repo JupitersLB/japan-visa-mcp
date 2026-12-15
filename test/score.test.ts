@@ -21,3 +21,26 @@ test('scoring distinguishes wrong changes, missed changes and unsupported answer
     failures: ['false', 'missed', 'unnecessary refusal', 'wrong direction', 'unsupported', 'wrong reason'],
   })
 })
+
+test('correct arithmetic cannot hide a missing fallback reason or the wrong basis', () => {
+  const expected = {
+    change: 0, months: ['2026-04', '2026-04'], waits: [3, 2],
+    basis: 'reconstructed', fallback: 'missing_published_history',
+  }
+  const outcome = {
+    status: 'compared', direction: 'unchanged', changeMonths: 0,
+    previous: { completionMonth: '2026-04' }, current: { completionMonth: '2026-04' },
+    previousRemainingMonths: 3, currentRemainingMonths: 2,
+    resolvedBasis: 'reconstructed', fallbackReason: 'missing_published_history',
+  }
+  const result = score([
+    { name: 'valid', expected, outcome },
+    { name: 'wrong basis', expected, outcome: { ...outcome, resolvedBasis: 'published' } },
+    { name: 'silent fallback', expected, outcome: { ...outcome, fallbackReason: null } },
+    { name: 'availability', expected: { reason: 'missing_current' },
+      outcome: { status: 'unavailable', reason: 'missing_current', direction: 'unchanged' } },
+  ])
+  assert.equal(result.correctUnchanged, 1)
+  assert.equal(result.unsupportedComparisons, 1)
+  assert.deepEqual(result.failures, ['wrong basis', 'silent fallback', 'availability'])
+})

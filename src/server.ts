@@ -1,5 +1,5 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
-import { readReport } from './fixtures.ts'
+import { syntheticResponse } from './synthetic-api.ts'
 import { createServer } from './tool.ts'
 
-serveStdio(() => createServer(readReport))
+serveStdio(() => createServer(syntheticResponse))

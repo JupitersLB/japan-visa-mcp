@@ -25,7 +25,7 @@ The solid path works offline after installation. The dotted path describes a pos
 
 - [The client](../src/client.ts) starts [the server](../src/server.ts) as a child process. It lists the tools before calling one, so the [official SDK](https://github.com/modelcontextprotocol/typescript-sdk) can validate the structured answer against the advertised output schema.
 - [The tool](../src/tool.ts) accepts just the group and the current reporting cutoff. The [comparison code](../src/comparison.ts) derives the preceding month, including across January, and asks for both snapshots in parallel. Each read takes a group and a month and returns a snapshot or `null` for missing evidence. A provider exception becomes a generic failure reason.
-- [The provider](../src/fixtures.ts) returns copies of invented records. Only synthetic provenance is accepted. A future adapter needs an authorised source of comparable snapshots or verified reconstructions at both cutoffs, with explicit provenance and corresponding validation. Changing a statistics window cannot establish what a past release predicted.
+- [The provider](../src/synthetic-api.ts) returns copies of invented records. Only synthetic provenance is accepted. A future adapter needs an authorised source of comparable snapshots or verified reconstructions at both cutoffs, with explicit provenance and corresponding validation. Changing a statistics window cannot establish what a past release predicted.
 
 ## One request, two cutoffs
 

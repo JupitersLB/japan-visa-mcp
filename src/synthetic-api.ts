@@ -46,16 +46,19 @@ function previousMonth(value: string) {
 function forecast(group, provenance, [report, median, wait, low = null, high = null]) {
   const [received, processed, pending] = counts[report]
   const replay = provenance === 'reconstructed'
+  const [year, month] = report.split('-').map(Number)
+  const issued = new Date(Date.UTC(year, month, 10)).toISOString().slice(0, 10)
   return {
     group, reporting_month: report, status: 'forecast',
     p20_month: low, p50_month: median, p80_month: high, remaining_months: wait,
     observed: { scope: 'bureau_application_type', received, processed, pending },
     method_id: 'M7', model_version: 'example-1', source: 'synthetic', provenance,
+    release_status: replay ? null : 'complete',
     release_id: replay ? null : 'example-' + report,
     release_revision: replay ? null : '1',
     dataset_revision: replay ? 'example-replay-3' : 'example-input-' + report,
-    generated_at: replay ? '2026-03-15T09:00:00Z' : report + '-28T09:00:00Z',
-    published_at: replay ? null : report + '-28T10:00:00Z',
+    generated_at: replay ? '2026-03-15T09:00:00Z' : issued + 'T09:00:00Z',
+    published_at: replay ? null : issued + 'T10:00:00Z',
   }
 }
 

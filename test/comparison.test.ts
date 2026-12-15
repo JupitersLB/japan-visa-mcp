@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare, compareReports, lookupReport, outputSchema, prepareComparison } from '../src/comparison.ts'
-import { readReport } from '../src/fixtures.ts'
+import { compare, outputSchema } from '../src/comparison.ts'
+import { syntheticResponse } from '../src/synthetic-api.ts'
 
 const query = {
   bureau: 'Tokyo',
@@ -19,7 +19,7 @@ for (const [report, previousReport, previousMonth, currentMonth, change, previou
 ]) {
   test('compares completion and remaining wait at the ' + report + ' cutoff', async () => {
     const submitted = report === '2025-01' ? '2024-02' : query.submitted
-    const answer = await compare({ ...query, submitted, report }, readReport)
+    const answer = await compare({ ...query, submitted, report }, syntheticResponse)
     const { outcome } = outputSchema.parse(answer)
     assert.match(answer.source, /Synthetic.*Japan Visa Predictions/)
     assert.equal(outcome.status, 'compared')
@@ -56,7 +56,7 @@ for (const [input, reason] of [
   [{ report: '2025-01' }, 'unsupported_input'],
 ]) {
   test('abstains for ' + reason + ' with ' + JSON.stringify(input), async () => {
-    const answer = await compare({ ...query, ...input }, readReport)
+    const answer = await compare({ ...query, ...input }, syntheticResponse)
     assert.match(answer.source, /Synthetic/)
     assert.equal(answer.outcome.status, 'unavailable')
     assert.equal(answer.outcome.reason, reason)
@@ -73,34 +73,42 @@ test('asks for the submission year without fetching reports', async () => {
   }
 })
 
-test('validates provider evidence before a movement can be reported', async () => {
-  for (const [patch, reason] of [
-    [{ group: { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', timing: 'late' } }, 'wrong_group'],
-    [{ report: '2025-07' }, 'wrong_cutoff'],
-    [{ report: '2025-00' }, 'invalid_snapshot'],
-    [{ completionMonth: '2025-08' }, 'invalid_snapshot'],
-    [{ band: { p20: '2025-12', p80: '2025-10' } }, 'invalid_snapshot'],
-    [{ method: { id: 'fixture-calendar-forecast' } }, 'invalid_snapshot'],
-    [{ provenance: { kind: 'reconstructed', reference: 'unverified' } }, 'invalid_snapshot'],
-    [{ observed: { received: 73, completed: -1, pending: 300 } }, 'invalid_snapshot'],
-  ]) {
-    const answer = await compare(query, async (group, report) => {
-      const snapshot = await readReport(group, report)
-      return report === query.report ? { ...snapshot, ...patch } : snapshot
-    })
-    assert.equal(answer.outcome.status, 'unavailable')
-    assert.equal(answer.outcome.reason, reason)
-    assert.equal('changeMonths' in answer.outcome, false)
-  }
+test('no implicit retries or local fallback on malformed evidence or a provider error', async () => {
+  let count = 0
+  const malformed = await compare(query, async request => {
+    count++
+    const payload = await (await syntheticResponse(request)).json()
+    payload.current.model_version = 'other'
+    return Response.json(payload)
+  })
+  assert.equal(count, 1)
+  assert.equal(malformed.outcome.reason, 'invalid_response')
+  assert.ok(!('direction' in malformed.outcome))
+  const failure = await compare(query, () => {
+    count++
+    throw new Error('sensitive data')
+  })
+  assert.equal(count, 2)
+  assert.equal(failure.outcome.reason, 'provider_error')
+  assert.doesNotMatch(JSON.stringify(failure), /sensitive data/)
 })
 
-test('two lookups compose to an identical comparison and verify cutoff identity', async () => {
-  const prepared = prepareComparison(query)
-  const previous = await lookupReport(prepared.group, prepared.previousReport, readReport)
-  const current = await lookupReport(prepared.group, prepared.currentReport, readReport)
+test('unsupported values and ambiguous years need no simulated request', async () => {
+  let reads = 0
+  for (const patch of [{ submitted: 'February' }, { timing: 'noon' }, { basis: 'live' }, { report: '0001-01' }]) {
+    await compare({ ...query, ...patch }, () => { reads++ })
+  }
+  assert.equal(reads, 0)
+})
 
-  assert.deepEqual(compareReports(prepared, previous, current), await compare(query, readReport))
-  const reversed = compareReports(prepared, current, previous)
-  assert.equal(reversed.outcome.status, 'unavailable')
-  assert.equal(reversed.outcome.reason, 'wrong_cutoff')
+test('all submission timings and a selected reporting month reach the endpoint unchanged', async () => {
+  const calls = []
+  for (const timing of ['early', 'mid', 'late']) {
+    await compare({ ...query, timing }, request => {
+      const params = new URL(request.url).searchParams
+      calls.push([params.get('submission_timing'), params.get('reporting_month')])
+      return syntheticResponse(request)
+    })
+  }
+  assert.deepEqual(calls, [['early', '2025-09'], ['mid', '2025-09'], ['late', '2025-09']])
 })

@@ -4,7 +4,10 @@ import { cases } from './cases.ts'
 
 const args = process.argv.slice(2)
 const inputs = args.length ? [JSON.parse(args[0])] : cases
-  .filter(({ name }) => ['later', 'unchanged', 'no prior', 'different methods', 'missing year'].includes(name))
+  .filter(({ name }) => [
+    'later', 'unchanged', 'reconstructed only', 'version fallback', 'published unavailable',
+    'cleared', 'no prior', 'different methods', 'missing year',
+  ].includes(name))
   .map(({ input }) => input)
 
 await withClient(async (client) => {

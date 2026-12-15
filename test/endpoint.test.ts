@@ -47,6 +47,8 @@ test('only a complete, consistent pair can reach the presentation layer', async 
     b => { b.current.source = 'live' },
     b => { b.current.provenance = 'reconstructed' },
     b => { b.current.release_id = null },
+    b => { b.current.release_status = 'partial' },
+    b => { b.previous.release_status = 'stale' },
     b => { b.previous.published_at = null },
     b => { b.current.published_at = '2024-01-01T00:00:00Z' },
     b => { b.current.remaining_months = 1 },
