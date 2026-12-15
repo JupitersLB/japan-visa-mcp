@@ -20,6 +20,20 @@ pnpm run check
 
 The live transport tests use controlled responses. Do not require network access or credentials for the test suite. Use `pnpm run demo` to read the explanations a client receives.
 
+## Security checks
+
+Run `node --test test/security.test.ts test/limits.test.ts test/live.test.ts test/cli.test.ts` to check input boundaries, safe output, traffic limits and transport behaviour with controlled responses.
+
+Run the advisory check separately. It sends dependency metadata to the package registry and reads the lockfile without installing packages. Corepack verifies the pnpm hash pinned in `package.json`. Frozen installs use the integrity values in `pnpm-lock.yaml`.
+
+```sh
+pnpm audit --audit-level=low
+```
+
+The [read-only workflow](.github/workflows/dependency-audit.yml) checks the lockfile on pushes and pull requests to `setup-mcp` and `master`. GitHub Dependabot alerts monitor the default branch. GitHub secret scanning and push protection cover supported credential patterns. Always inspect the staged diff. Keep raw captures and credentials out of Git.
+
+Report a suspected security issue using the [private reporting instructions](SECURITY.md). Do not post sensitive details in public CI logs.
+
 ## Code conventions
 
 - Write TypeScript that Node can run directly. Use `import type` for types and keep the explicit `.ts` extension in relative imports. There is no build step.

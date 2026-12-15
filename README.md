@@ -45,7 +45,9 @@ Try changing the dates. These synthetic examples use mid-month timing and `auto`
 pnpm run live '{"bureau":"Tokyo","category":"permanent-residence","submitted":"2026-02"}'
 ```
 
-A valid live question sends one credential-free HTTPS GET to `www.jpvisapredict.com/api/predictions/compare`. The service receives the group, selected dates, timing if supplied, and basis. **Keep names, application numbers and other personal details out of requests.** A failed request never switches to the demo.
+An accepted live question sends one credential-free HTTPS GET to `www.jpvisapredict.com/api/predictions/compare`. The URL contains the bureau, category, submission month and basis, plus timing and report month if you specify them. The service can log those details. A rare combination may help someone recognise an applicant from information shared elsewhere. The server sends no chat transcript. **Keep names, application numbers and other personal details out of requests.** A failed request never switches to the demo.
+
+Each live server process permits two concurrent requests and 12 starts per rolling minute. If `busy` or `rate_limited` is returned, wait before trying again. See [security and privacy](SECURITY.md) for how to report a concern privately.
 
 To ask what was actually published, require archived snapshots for both months.
 
@@ -87,7 +89,7 @@ Append `"--live"` to the `args` array to enable live access. Check the Node.js v
 
 ## Read the result
 
-The client prints a short explanation and, for a single question, structured evidence. Check `outcome.status` first.
+The client prints a short explanation and, for a single question, structured evidence. Malformed or oversized arguments can be rejected by the SDK before the tool runs. Check `outcome.status` first.
 
 | Status | Interpretation |
 | --- | --- |

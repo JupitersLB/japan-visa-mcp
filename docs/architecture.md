@@ -13,7 +13,9 @@ flowchart TD
     C -->|"Incomplete or unsupported"| I["Structured result and short explanation"]
     C -->|"Valid question"| D{"Server mode"}
     D -->|"Default"| E["In-memory synthetic response"]
-    D -->|"--live"| F["Public Japan Visa Predictions comparison route"]
+    D -->|"--live"| L{"Within local request limits?"}
+    L -->|"No"| I
+    L -->|"Yes"| F["Public Japan Visa Predictions comparison route"]
     F --> G["Private API selects two snapshots or reconstructs both cutoffs"]
     G --> F
     F --> H["Validate both reports and check arithmetic"]
@@ -27,6 +29,14 @@ The [server](../src/server.ts) selects its transport at startup. The caller cann
 - The default [simulator](../src/synthetic-api.ts) returns invented reports in memory. It requires no credentials or network access.
 - With `--live`, the [transport](../src/live.ts) uses the website’s public HTTPS comparison route. It sends no credentials and rejects redirects. One request has a 15-second deadline and a 64 KiB decoded body limit. There are no retries or automatic switches to demo data.
 - The [adapter](../src/endpoint.ts) checks both kinds of response against the same schema and consistency rules. The upstream service owns all forecasting, publication and reconstruction. No prediction engine or copy of the source dataset ships here.
+
+### Input and traffic limits
+
+The tool accepts at most six named fields. Bureau and category are limited to 32 characters each, submission to 16 (to allow month names for clarification), timing to eight and report to seven. Basis is an enumeration. The SDK caps its incoming stdio buffer at 128 KiB and closes the connection on overflow. The example CLI limits a JSON question to 4 KiB before parsing.
+
+The [live limiter](../src/live-limits.ts) uses elapsed time, independently of the calendar clock used for reports. Each provider shares one budget across groups and reporting months. A third overlapping call returns `busy`. Once twelve requests have started within a rolling minute, another start returns `rate_limited` until a slot expires. Both outcomes have status `unavailable` and omit movement. A failed request counts towards the minute limit and frees its active slot. Local validation failures consume no budget. The simulator has no live limits.
+
+These defaults suit interactive use. A fresh CLI invocation starts another server process. See [security and privacy](../SECURITY.md) for the scope of these controls.
 
 ### Where a change belongs
 
@@ -53,7 +63,9 @@ sequenceDiagram
     C->>S: compare_completion_month
     alt Missing submission year or invalid group
         S-->>C: Clarification or reason without a network call
-    else Valid live question
+    else Local live budget exhausted
+        S-->>C: Busy or rate limited without a network call
+    else Accepted live question
         S->>P: GET /api/predictions/compare
         P-->>S: Pair with basis or unavailable reason
         alt Missing, cleared or invalid evidence
@@ -87,7 +99,7 @@ When the live question omits the report, the current month in Japan and the thre
 
 ### Evidence rules
 
-Each pair must match the question and the requested timing. The response must identify adjacent cutoffs, consistent M7 versions and model signatures, and a single comparison basis.
+The model version is displayed to the caller, so it must be a numeric version with up to four components and an optional `v` prefix, or the fixed example label `example-1`. Other labels fail validation. Each pair must match the question and the requested timing. The response must identify adjacent cutoffs, consistent M7 versions and model signatures, and a single comparison basis.
 
 | Basis | Required evidence |
 | --- | --- |
