@@ -14,12 +14,12 @@ Use `pnpm run benchmark --samples` to include every latency sample. The first JS
 
 ## Reference run
 
-Measured at [ee3a0de](https://github.com/JupitersLB/japan-visa-mcp/commit/ee3a0de0aa09aeccb60a327f7023736496c03721) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio and negotiated protocol 2025-11-25. All data came from the [synthetic provider](../src/synthetic-api.ts).
+Measured at [24bb6cb](https://github.com/JupitersLB/japan-visa-mcp/commit/24bb6cb101e05ca3619f1d6a26d97ee220de6b7d) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio and negotiated protocol 2025-11-25. All data came from the [synthetic provider](../src/synthetic-api.ts).
 
 | Shipped comparison tool | Completed questions | p50 | p95 |
 | --- | ---: | ---: | ---: |
-| Fresh server and SDK connection | 78 / 78 | 126.433 ms | 136.938 ms |
-| Reused server and connection | 1,300 / 1,300 | 0.098 ms | 0.238 ms |
+| Fresh server and SDK connection | 78 / 78 | 126.889 ms | 142.164 ms |
+| Reused server and connection | 1,300 / 1,300 | 0.097 ms | 0.221 ms |
 
 All 26 distinct questions matched the expected results. There were **6 correct movements, 3 correct unchanged estimates and 17 justified abstentions**. False changes, missed changes and unsupported comparisons were all zero. The timed repetitions measure latency and repeatability. They add no independent correctness cases.
 
@@ -50,7 +50,7 @@ The [26 fixed questions](../examples/cases.ts) use hand-calculated expectations.
 | --- | --- |
 | Mid-February 2025, reports ending in August, September and October | +1, 0 and −1 month respectively. Remaining waits change from 3 to 3, 3 to 2 and 2 to 0. |
 | Mid-February 2024, reports ending in January 2025 | The December 2024 estimate moves to February 2025. The signed difference is +2. |
-| Missing prior or current, different versions, stale or partial release, failed provider | Six distinct reasons for withholding a comparison |
+| Missing prior or current, different methods, stale or partial release, failed provider | Six distinct reasons for withholding a comparison |
 | Latest and explicit February 2026 published estimates | May → April, one month earlier. The same question on reconstructed evidence stays at April. |
 | January 2026 version mismatch and December 2025 missing publication | Automatic replay with a specific fallback reason. Published-only calls abstain. |
 | Insufficient replay history, cleared queue, submission after previous report | Withhold movement and direction |
