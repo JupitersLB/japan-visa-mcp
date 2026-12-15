@@ -11,6 +11,7 @@ function questions(mode: string, args: string[]): Record<string, unknown>[] | nu
     return cases.filter(({ name }) => demoCases.has(name)).map(({ input }) => input)
   }
   if (!['demo', 'live'].includes(mode) || args.length !== 1) return null
+  if (Buffer.byteLength(args[0]) > 4096) return null
   try {
     const question: unknown = JSON.parse(args[0])
     if (!question || typeof question !== 'object' || Array.isArray(question)) return null

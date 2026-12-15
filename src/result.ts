@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { ApiSide } from './api-response.ts'
 import {
   basis, count, direction, evidenceProblem, fallbackReason, forecastStatus, identifier,
-  limitations, localErrors, month, observationScope, reasons, releaseKind, resolvedBasis,
+  limitations, localErrors, modelVersion, month, observationScope, reasons, releaseKind, resolvedBasis,
 } from './fields.ts'
 import type { Answer } from './provider.ts'
 import { groupSchema, type Question } from './question.ts'
@@ -20,7 +20,7 @@ const snapshot = z.strictObject({
   observed: z.strictObject({
     scope: observationScope, received: count, completed: count, pending: count,
   }).nullable(),
-  method: z.strictObject({ id: z.literal('M7'), version: identifier, signature: identifier }),
+  method: z.strictObject({ id: z.literal('M7'), version: modelVersion, signature: identifier }),
   provenance: z.strictObject({
     kind: z.enum(['synthetic', 'live']),
     basis: resolvedBasis,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import {
-  basis, count, direction, evidenceProblem, fallbackReason, forecastStatus, identifier,
+  basis, count, direction, evidenceProblem, fallbackReason, forecastStatus, modelVersion,
   limitations, month, observationScope, reasonCodes, releaseKind, resolvedBasis, timing,
 } from './fields.ts'
 
@@ -20,7 +20,7 @@ const generation = {
   dataset_revision: digest,
   method: z.literal('M7_hybrid_ewma_elastic'),
   metric: z.literal('p50_month'),
-  model_version: identifier,
+  model_version: modelVersion,
   model_signature: digest,
   build_id: digest,
   generated_at: timestamp,

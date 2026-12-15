@@ -8,7 +8,9 @@ import { outputSchema } from './result.ts'
 
 export function createServer(provider: Provider) {
   const { live } = provider
-  const server = new McpServer({ name: serverName, version })
+  const server = new McpServer({ name: serverName, version }, {
+    maxToolInputElements: Object.keys(inputSchema.shape).length,
+  })
   const mode = live
     ? 'Read live Japan Visa Predictions group estimates. This sends the selected group and dates ' +
       'to www.jpvisapredict.com. Choose a bureau (' + bureaus.join(', ') + ') and category (' +

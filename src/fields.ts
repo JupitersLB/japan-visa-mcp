@@ -11,6 +11,13 @@ export const fallbackReason = z.enum(['missing_published_history', 'incompatible
 export const count = z.int().nonnegative()
 export const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/)
 
+// This field appears verbatim in the explanation. Accept version numbers and
+// the fixed label used in examples, never arbitrary service-provided prose.
+export const modelVersion = z.union([
+  z.string().max(32).regex(/^v?[0-9]+(?:\.[0-9]+){0,3}$/),
+  z.literal('example-1'),
+])
+
 export const forecastStatus = z.enum(['projected', 'cleared', 'unavailable'])
 export const releaseKind = z.enum(['monthly', 'correction', 'model_revision'])
 export const direction = z.enum(['earlier', 'unchanged', 'later'])

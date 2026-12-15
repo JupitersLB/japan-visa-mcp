@@ -18,13 +18,13 @@ export const groupSchema = z.strictObject({
 })
 
 export const inputSchema = z.strictObject({
-  bureau: z.string(),
-  category: z.string(),
-  submitted: z.string().optional(),
-  timing: z.string().optional(),
-  report: z.string().optional(),
+  bureau: z.string().max(32),
+  category: z.string().max(32),
+  submitted: z.string().max(16).optional(),
+  timing: z.string().max(8).optional(),
+  report: z.string().max(7).optional(),
   basis: basis.optional(),
-})
+}, { error: 'Use only the documented comparison fields.' })
 
 export interface Question {
   group: z.infer<typeof groupSchema>

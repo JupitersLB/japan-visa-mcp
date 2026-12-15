@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -15,7 +16,7 @@ const example = '../examples/compare.ts'
 test('only one JSON question can be submitted and rejected values stay out of errors', () => {
   for (const args of [
     ['demo', 'sensitive'], ['demo', '--live'], ['demo', '{"sensitive":"value"}'],
-    ['live'], ['live', 'null'], ['live', '[]'], ['live', '{}', 'sensitive'],
+    ['live', ' '.repeat(4097) + '{}'], ['live'], ['live', 'null'], ['live', '[]'], ['live', '{}', 'sensitive'],
   ]) {
     const result = run(example, ...args)
     assert.equal(result.status, 1)
@@ -41,4 +42,13 @@ test('unknown server flags fail before stdio starts and leave stdout clean', () 
   assert.equal(result.stdout, '')
   assert.match(result.stderr, /Usage/)
   assert.doesNotMatch(result.stderr, /sensitive/)
+})
+
+test('the server exits on an oversized frame even if the client keeps stdin open', async t => {
+  const server = fileURLToPath(new URL('../src/server.ts', import.meta.url))
+  const child = spawn(process.execPath, [server], { timeout: 5000 })
+  t.after(() => child.stdin.destroy())
+  const closed = once(child, 'close')
+  child.stdin.write(' '.repeat(128 * 1024 + 1))
+  assert.deepEqual(await closed, [0, null])
 })
