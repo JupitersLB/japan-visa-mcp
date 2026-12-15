@@ -14,11 +14,11 @@ const query = {
 for (const [report, previousReport, previousMonth, currentMonth, change, previousWait, currentWait] of [
   ['2025-08', '2025-07', '2025-10', '2025-11', 1, 3, 3],
   ['2025-09', '2025-08', '2025-11', '2025-11', 0, 3, 2],
-  ['2025-10', '2025-09', '2025-11', '2025-10', -1, 2, 0],
-  ['2025-01', '2024-12', '2024-12', '2025-02', 2, 0, 1],
+  ['2025-10', '2025-09', '2025-12', '2025-11', -1, 3, 1],
+  ['2025-01', '2024-12', '2025-01', '2025-03', 2, 1, 2],
 ]) {
   test('compares completion and remaining wait at the ' + report + ' cutoff', async () => {
-    const submitted = report === '2025-01' ? '2024-02' : query.submitted
+    const submitted = ({ '2025-01': '2024-02', '2025-10': '2025-05' })[report] ?? query.submitted
     const answer = await compare({ ...query, submitted, report }, syntheticResponse)
     const { outcome } = outputSchema.parse(answer)
     assert.match(answer.source, /Synthetic.*Japan Visa Predictions/)
@@ -40,12 +40,12 @@ for (const [report, previousReport, previousMonth, currentMonth, change, previou
 }
 
 for (const [input, reason] of [
-  [{ report: '2025-11' }, 'missing_current'],
-  [{ report: '2025-07' }, 'missing_previous'],
-  [{ submitted: '2025-01' }, 'missing_previous'],
-  [{ timing: 'early' }, 'incompatible_method'],
-  [{ timing: 'late' }, 'stale_report'],
-  [{ submitted: '2025-03' }, 'partial_release'],
+  [{ report: '2025-11' }, 'missing_current_report'],
+  [{ report: '2025-07' }, 'missing_previous_report'],
+  [{ submitted: '2025-01' }, 'missing_previous_report'],
+  [{ timing: 'early' }, 'incompatible_methods'],
+  [{ timing: 'late', report: undefined }, 'stale_evidence'],
+  [{ submitted: '2025-03' }, 'incomplete_evidence'],
   [{ submitted: '2025-04' }, 'provider_error'],
   [{ bureau: 'Osaka' }, 'unsupported_input'],
   [{ category: 'student' }, 'unsupported_input'],
@@ -78,7 +78,7 @@ test('no implicit retries or local fallback on malformed evidence or a provider 
   const malformed = await compare(query, async request => {
     count++
     const payload = await (await syntheticResponse(request)).json()
-    payload.current.model_version = 'other'
+    payload.current.provenance.model_version = 'other'
     return Response.json(payload)
   })
   assert.equal(count, 1)

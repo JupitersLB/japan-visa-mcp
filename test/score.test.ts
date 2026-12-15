@@ -5,15 +5,15 @@ import { score } from '../benchmark/score.ts'
 test('scoring distinguishes wrong changes, missed changes and unsupported answers', () => {
   const change = { status: 'compared', changeMonths: 1 }
   const still = { status: 'compared', changeMonths: 0 }
-  const absence = { status: 'unavailable', reason: 'missing_previous' }
+  const absence = { status: 'unavailable', reason: 'missing_previous_report' }
   const rows = [
     { name: 'false', expected: { change: 0 }, outcome: change },
     { name: 'missed', expected: { change: -1 }, outcome: still },
     { name: 'unnecessary refusal', expected: { change: 1 }, outcome: absence },
     { name: 'wrong direction', expected: { change: -1 }, outcome: change },
-    { name: 'unsupported', expected: { reason: 'incompatible_method' }, outcome: change },
-    { name: 'justified', expected: { reason: 'missing_previous' }, outcome: absence },
-    { name: 'wrong reason', expected: { reason: 'stale_report' }, outcome: absence },
+    { name: 'unsupported', expected: { reason: 'incompatible_methods' }, outcome: change },
+    { name: 'justified', expected: { reason: 'missing_previous_report' }, outcome: absence },
+    { name: 'wrong reason', expected: { reason: 'stale_evidence' }, outcome: absence },
   ]
   assert.deepEqual(score(rows), {
     correctMovements: 0, correctUnchanged: 0, justifiedAbstentions: 1,
@@ -37,8 +37,8 @@ test('correct arithmetic cannot hide a missing fallback reason or the wrong basi
     { name: 'valid', expected, outcome },
     { name: 'wrong basis', expected, outcome: { ...outcome, resolvedBasis: 'published' } },
     { name: 'silent fallback', expected, outcome: { ...outcome, fallbackReason: null } },
-    { name: 'availability', expected: { reason: 'missing_current' },
-      outcome: { status: 'unavailable', reason: 'missing_current', direction: 'unchanged' } },
+    { name: 'availability', expected: { reason: 'missing_current_report' },
+      outcome: { status: 'unavailable', reason: 'missing_current_report', direction: 'unchanged' } },
   ])
   assert.equal(result.correctUnchanged, 1)
   assert.equal(result.unsupportedComparisons, 1)

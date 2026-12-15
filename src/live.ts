@@ -1,0 +1,31 @@
+import { liveEndpoint } from './endpoint.ts'
+
+// This is the sole network boundary. No client-supplied hosts, headers or credentials.
+export async function fetchLive(request: Request, send = fetch) {
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin + url.pathname !== liveEndpoint ||
+      url.username || url.password || url.hash) throw new Error('Unexpected comparison route')
+
+  const response = await send(url, {
+    method: 'GET',
+    headers: { accept: 'application/json' },
+    redirect: 'error',
+    credentials: 'omit',
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (response.status !== 200 || response.redirected ||
+      !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '')) {
+    await response.body?.cancel()
+    throw new Error('Comparison service unavailable')
+  }
+
+  // Limit the decoded stream too, including chunked and compressed responses.
+  const chunks = []
+  let bytes = 0
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength
+    if (bytes > 64 * 1024) throw new Error('Comparison response too large')
+    chunks.push(chunk)
+  }
+  return new Response(Buffer.concat(chunks))
+}

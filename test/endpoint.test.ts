@@ -1,23 +1,34 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { requestComparison } from '../src/endpoint.ts'
+import { liveEndpoint, requestComparison } from '../src/endpoint.ts'
 import { syntheticResponse } from '../src/synthetic-api.ts'
 
 const input = { submitted: '2025-02', timing: 'mid', report: '2025-09', basis: 'auto' }
 
-test('makes one GET with the proposed query and leaves omitted defaults to the service', async () => {
+async function reject(query, mutate) {
+  const valid = await requestComparison(query, syntheticResponse)
+  assert.ok(valid.status)
+  mutate(valid)
+  const result = await requestComparison(query, () => Response.json(valid))
+  assert.deepEqual(result, { error: 'invalid_response' }, String(mutate))
+}
+
+test('sends one GET per call and leaves omitted defaults to the service', async () => {
   const requests = []
   const capture = request => {
     const url = new URL(request.url)
-    requests.push([request.method, url.pathname, Object.fromEntries(url.searchParams)])
+    requests.push([request.method, url.origin + url.pathname, Object.fromEntries(url.searchParams)])
+    assert.equal(request.redirect, 'error')
+    assert.equal(request.credentials, 'omit')
     return syntheticResponse(request)
   }
   const group = { location: 'tokyo', application_type: 'permanent_residence', submitted_from: '2025-02' }
   const published = await requestComparison({ ...input, basis: 'published' }, capture)
   const latest = await requestComparison({ submitted: '2025-02', basis: 'auto' }, capture)
+  const local = 'https://synthetic.invalid/predictions/compare'
   assert.deepEqual(requests, [
-    ['GET', '/predictions/compare', { ...group, basis: 'published', submission_timing: 'mid', reporting_month: '2025-09' }],
-    ['GET', '/predictions/compare', { ...group, basis: 'auto' }],
+    ['GET', local, { ...group, basis: 'published', submission_timing: 'mid', reporting_month: '2025-09' }],
+    ['GET', local, { ...group, basis: 'auto' }],
   ])
   assert.equal(published.resolved_basis, 'published')
   assert.equal(published.timing_defaulted, false)
@@ -26,7 +37,29 @@ test('makes one GET with the proposed query and leaves omitted defaults to the s
   assert.equal(latest.current_reporting_month, '2026-02')
 })
 
-test('only a complete, consistent pair can reach the presentation layer', async () => {
+test('live mode uses the fixed public route and checks the supplied group', async () => {
+  const wire = await requestComparison(input, syntheticResponse)
+  const group = { location: 'osaka', application_type: 'status_change' }
+  for (const item of [wire, wire.previous, wire.current]) Object.assign(item.group, group)
+
+  const queries = []
+  const result = await requestComparison({ ...input, ...group, live: true }, request => {
+    const url = new URL(request.url)
+    assert.equal(request.method, 'GET')
+    assert.equal(url.origin + url.pathname, liveEndpoint)
+    assert.equal(liveEndpoint, 'https://www.jpvisapredict.com/api/predictions/compare')
+    queries.push(Object.fromEntries(url.searchParams))
+    return { status: 200, json: async () => wire }
+  })
+  assert.deepEqual(queries, [{
+    ...group, submitted_from: '2025-02', submission_timing: 'mid', reporting_month: '2025-09', basis: 'auto',
+  }])
+  assert.equal(result, wire)
+  assert.deepEqual(await requestComparison({ ...input, live: true }, () => Response.json(wire)),
+    { error: 'invalid_response' })
+})
+
+test('only two projected sides with matched identity and complete evidence may be compared', async () => {
   for (const mutate of [
     b => { b.group.location = 'osaka' },
     b => { b.group.submitted_from = '2025-01' },
@@ -40,43 +73,47 @@ test('only a complete, consistent pair can reach the presentation layer', async 
     b => { b.previous.p50_month = null },
     b => { b.current.p20_month = '2025-12' },
     b => { b.previous.p80_month = '2025-10' },
-    b => { b.previous.method_id = b.current.method_id = 'legacy' },
-    b => { b.current.model_version = 'other' },
+    b => { b.previous.p20_month = '2025-01' },
+    b => { b.previous.provenance.method = b.current.provenance.method = 'legacy' },
+    b => { b.current.provenance.metric = 'p20_month' },
+    b => { b.current.provenance.model_version = 'other' },
+    b => { b.current.provenance.model_signature = 'a'.repeat(64) },
     b => { b.previous.observed.processed = -1 },
+    b => { b.current.observed.scope = 'bureau_application_type' },
+    b => { b.current.observed = null },
     b => { delete b.current.observed.pending },
-    b => { b.current.source = 'live' },
-    b => { b.current.provenance = 'reconstructed' },
-    b => { b.current.release_id = null },
-    b => { b.current.release_status = 'partial' },
-    b => { b.previous.release_status = 'stale' },
-    b => { b.previous.published_at = null },
-    b => { b.current.published_at = '2024-01-01T00:00:00Z' },
+    b => { b.current.provenance.source = 'reconstructed' },
+    b => { b.current.provenance.release_id = null },
+    b => { b.current.provenance.release_id = b.previous.provenance.release_id },
+    b => { b.current.provenance.release_revision = 0 },
+    b => { b.current.provenance.release_kind = 'correction' },
+    b => { b.current.provenance.release_revision = 2 },
+    b => { b.previous.provenance.published_at = null },
+    b => { b.current.provenance.published_at = '2024-01-01T00:00:00Z' },
     b => { b.current.remaining_months = 1 },
+    b => { b.current.p50_month = b.current.reporting_month; b.current.remaining_months = 0 },
     b => { b.change_months = 1; b.direction = 'later' },
     b => { b.direction = 'earlier' },
     b => { b.requested_basis = 'reconstructed' },
-    b => { b.fallback_reason = 'incompatible_version' },
-  ]) {
-    await reject(input, mutate)
-  }
+    b => { b.fallback_reason = 'incompatible_model_versions' },
+    b => { b.limitations = [] },
+    b => { b.limitations.push('group_estimate_only') },
+    b => { b.limitations.push('fixture-only') },
+  ]) await reject(input, mutate)
 })
 
-async function reject(query, mutate) {
-  const valid = await requestComparison(query, syntheticResponse)
-  assert.ok(valid.status)
-  mutate(valid)
-  const result = await requestComparison(query, () => Response.json(valid))
-  assert.deepEqual(result, { error: 'invalid_response' }, String(mutate))
-}
-
-test('replay needs one revision and an honest basis, including on automatic fallback', async () => {
+test('reconstruction uses one dataset, build and generation instant with no release metadata', async () => {
   const query = { ...input, report: '2026-01' }
   for (const mutate of [
-    b => { b.previous.dataset_revision = 'other' },
-    b => { b.current.release_id = 'invented' },
-    b => { b.previous.published_at = b.previous.generated_at },
+    b => { b.previous.provenance.dataset_revision = 'a'.repeat(64) },
+    b => { b.current.provenance.build_id = 'b'.repeat(64) },
+    b => { b.current.provenance.generated_at = '2026-03-15T09:00:00.000001Z' },
+    b => { b.current.provenance.release_id = 'a'.repeat(64) },
+    b => { b.current.provenance.release_kind = 'monthly' },
+    b => { b.previous.provenance.published_at = b.previous.provenance.generated_at },
     b => { b.fallback_reason = null },
     b => { b.fallback_reason = 'provider_error' },
+    b => { b.limitations = ['group_estimate_only', 'reconstruction_only', 'reconstruction_only'] },
   ]) await reject(query, mutate)
 
   for (const [requested, selected] of [['published', 'reconstructed'], ['reconstructed', 'published']]) {
@@ -87,38 +124,120 @@ test('replay needs one revision and an honest basis, including on automatic fall
   }
 })
 
-test('valid zero counts and absent bands survive, invalid unavailable responses do not', async () => {
+test('valid zero counts, absent bands and a publication correction are preserved', async () => {
   const valid = await requestComparison(input, syntheticResponse)
   valid.previous.observed.processed = 0
   valid.current.p20_month = valid.current.p80_month = null
+  Object.assign(valid.previous.provenance, {
+    release_kind: 'correction', release_revision: 2, supersedes: 'a'.repeat(64), build_id: 'b'.repeat(64),
+    generated_at: '2025-11-15T10:00:00Z', published_at: '2025-11-15T10:00:01Z',
+  })
   assert.deepEqual(await requestComparison(input, () => Response.json(valid)), valid)
-  const query = { ...input, submitted: '2024-12' }
-  await reject(query, b => { b.change_months = 0 })
-  await reject(query, b => { b.reason_params.reporting_month = '2025-07' })
-  await reject(query, b => { b.reason_params.clearance_month = '2025-09' })
+})
+
+test('cleared and unavailable results preserve validated evidence without movement', async () => {
+  const clearedQuery = { ...input, submitted: '2024-12' }
+  const cleared = await requestComparison(clearedQuery, syntheticResponse)
+  assert.equal(cleared.reason, 'already_cleared')
+  assert.equal(cleared.previous.status, 'cleared')
+  assert.equal(cleared.previous.p50_month, '2025-08')
+  assert.equal(cleared.previous.remaining_months, 0)
+  assert.equal('change_months' in cleared, false)
+
+  for (const mutate of [
+    b => { b.change_months = 0 },
+    b => { b.reason_params.reporting_month = '2025-07' },
+    b => { b.reason_params.reporting_month = '2025-09' },
+    b => { b.reason_params.clearance_month = '2025-08' },
+    b => { b.previous.p50_month = '2025-09' },
+    b => { b.previous.p50_month = '2024-11' },
+    b => { b.previous.remaining_months = 1 },
+    b => { b.current.group.location = 'osaka' },
+    b => { b.current = null },
+  ]) await reject(clearedQuery, mutate)
+
+  const incompleteQuery = { ...input, submitted: '2025-03' }
+  const incomplete = await requestComparison(incompleteQuery, syntheticResponse)
+  assert.equal(incomplete.reason, 'incomplete_evidence')
+  assert.equal(incomplete.previous.p50_month, null)
+  assert.equal(incomplete.previous.remaining_months, null)
+  assert.equal(incomplete.previous.observed, null)
+  await reject(incompleteQuery, b => { b.previous.remaining_months = 0 })
+  await reject(incompleteQuery, b => { b.previous.reason = null })
+  await reject(incompleteQuery, b => { b.reason = 'unavailable_p50' })
+
+  const fallbackQuery = { ...input, report: '2026-01' }
+  const { change_months, direction, ...withFallback } = await requestComparison(fallbackQuery, syntheticResponse)
+  Object.assign(withFallback, {
+    status: 'unavailable', reason: 'unavailable_p50', reason_params: { reporting_month: '2026-01' },
+  })
+  Object.assign(withFallback.current, {
+    status: 'unavailable', reason: 'unavailable_p50', p20_month: null, p50_month: null,
+    p80_month: null, remaining_months: null,
+  })
+  assert.equal(withFallback.fallback_reason, 'incompatible_model_versions')
+  assert.deepEqual(await requestComparison(fallbackQuery, () => Response.json(withFallback)), withFallback)
+
+  const missingQuery = { ...input, submitted: '2025-01' }
+  const missing = await requestComparison(missingQuery, syntheticResponse)
+  assert.equal(missing.reason, 'missing_previous_report')
+  assert.deepEqual([missing.previous, missing.current, missing.resolved_basis, missing.fallback_reason],
+    [null, null, null, null])
+  await reject(missingQuery, b => { b.reason_params.reporting_month = '2025-09' })
+  await reject(missingQuery, b => { b.reason = 'already_cleared' })
+  await reject(missingQuery, b => { b.reason = 'stale_evidence' })
+})
+
+test('latest live comparisons reject stale success and accept the matching abstention', async () => {
+  const query = { submitted: '2025-02', basis: 'auto' }
+  const older = value => JSON.parse(JSON.stringify(value).replaceAll('2025-', '1999-').replaceAll('2026-', '2000-'))
+  const old = older(await requestComparison(query, syntheticResponse))
+  const stale = older(await requestComparison({ ...query, timing: 'late' }, syntheticResponse))
+  assert.equal(stale.reason, 'stale_evidence')
+
+  // The same archived comparison is valid when requested by explicit report.
+  const latest = { ...query, submitted: '1999-02', live: true }
+  assert.deepEqual(await requestComparison({ ...latest, report: '2000-02' }, () => Response.json(old)), old)
+  assert.deepEqual(await requestComparison(latest, () => Response.json(old)), { error: 'invalid_response' })
+  assert.deepEqual(await requestComparison({ ...latest, timing: 'late' }, () => Response.json(stale)), stale)
 })
 
 test('HTTP status, transport failures and invalid JSON stay separate from a missing release', async () => {
   for (const send of [
     () => { throw new Error('sensitive failure') },
     () => new Response('sensitive failure', { status: 503 }),
+    () => Response.redirect('https://elsewhere.invalid/'),
+    () => ({ status: 200, redirected: true }),
   ]) assert.deepEqual(await requestComparison(input, send), { error: 'provider_error' })
   assert.deepEqual(await requestComparison(input, () => new Response('not JSON')), { error: 'invalid_response' })
 })
 
-test('forecasts require a closed reporting month in Japan and distinct publication instants', async () => {
+test('each release requires a closed reporting month in Japan and valid timestamp order', async () => {
   const query = { ...input, report: '2026-02', basis: 'published' }
   const valid = await requestComparison(query, syntheticResponse)
-  valid.current.generated_at = '2026-02-28T15:00:00Z' // 1 March, 00:00 JST
+  valid.current.provenance.generated_at = '2026-02-28T15:00:00Z' // 1 March, 00:00 JST
   assert.deepEqual(await requestComparison(query, () => Response.json(valid)), valid)
 
-  await reject(query, b => { b.current.generated_at = '2026-02-28T14:59:59Z' })
+  await reject(query, b => { b.current.provenance.generated_at = '2026-02-28T14:59:59Z' })
   await reject(query, b => {
-    b.current.generated_at = '1899-12-31T00:00:00Z'
-    b.current.published_at = '1900-01-01T00:00:00Z'
+    b.current.provenance.generated_at = '2026-03-10T10:00:00.000002Z'
+    b.current.provenance.published_at = '2026-03-10T19:00:00.000001+09:00'
   })
-  await reject(query, b => { b.previous.published_at = '2026-03-10T19:00:00+09:00' })
   const replay = { ...input, report: '2026-01', basis: 'reconstructed' }
-  await reject(replay, b => { b.previous.generated_at = '1900-01-01T00:00:00Z' })
-  await reject(replay, b => { b.previous.generated_at = '2026-01-31T23:59:59+09:00' })
+  await reject(replay, b => { b.previous.provenance.generated_at = '1900-01-01T00:00:00Z' })
+  await reject(replay, b => { b.previous.provenance.generated_at = '2026-01-31T23:59:59+09:00' })
+})
+
+test('offline projected scenarios have positive waits across signs and year boundaries', async () => {
+  for (const [submitted, report, direction, waits] of [
+    ['2025-02', '2025-08', 'later', [3, 3]],
+    ['2025-02', '2025-09', 'unchanged', [3, 2]],
+    ['2025-02', '2025-10', 'unchanged', [2, 1]],
+    ['2025-05', '2025-10', 'earlier', [3, 1]],
+    ['2024-02', '2025-01', 'later', [1, 2]],
+  ]) {
+    const result = await requestComparison({ ...input, submitted, report }, syntheticResponse)
+    assert.equal(result.direction, direction)
+    assert.deepEqual([result.previous.remaining_months, result.current.remaining_months], waits)
+  }
 })

@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { ask } from '../src/ask.ts'
+import { serverTransport, withClient } from '../src/client.ts'
+import { compare } from '../src/comparison.ts'
+import { describe } from '../src/describe.ts'
+import { fetchLive } from '../src/live.ts'
+import { syntheticResponse } from '../src/synthetic-api.ts'
+
+const endpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
+const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02' }
+const live = { live: true }
+
+// A controlled substitute for the HTTPS response. No network traffic in the suite.
+async function fixture(url) {
+  return syntheticResponse(new Request('https://synthetic.invalid/predictions/compare' + url.search))
+}
+
+test('live selects the public route once with no default month, timing or credential', async t => {
+  // Keep the synthetic February 2026 report within the live freshness window.
+  t.mock.method(Date, 'now', () => Date.parse('2026-04-15T12:00:00Z'))
+  const reads = []
+  const result = await compare(question, request => fetchLive(request, async (url, options) => {
+    reads.push({ url, options })
+    return fixture(url)
+  }), live)
+  assert.equal(reads.length, 1)
+  const [{ url, options }] = reads
+  assert.equal(url.origin + url.pathname, endpoint)
+  assert.deepEqual([...url.searchParams.keys()].sort(), ['application_type', 'basis', 'location', 'submitted_from'])
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    location: 'tokyo', application_type: 'permanent_residence', submitted_from: '2025-02', basis: 'auto',
+  })
+  assert.equal(options.method, 'GET')
+  assert.equal(options.redirect, 'error')
+  assert.equal(options.credentials, 'omit')
+  assert.deepEqual(options.headers, { accept: 'application/json' })
+  assert.ok(options.signal instanceof AbortSignal)
+  assert.equal(result.outcome.status, 'compared')
+  assert.equal(result.outcome.current.provenance.kind, 'live')
+  assert.equal(result.outcome.timingDefaulted, true)
+  assert.match(describe(result), /published snapshots/i)
+  assert.doesNotMatch(describe(result), /synthetic|simulated/i)
+})
+
+test('live maps named groups and preserves explicit historical inputs', async () => {
+  const calls = []
+  const result = await compare({
+    ...question, bureau: 'Chubu Airport', category: 'status-change',
+    timing: 'late', report: '2025-09', basis: 'reconstructed',
+  }, async request => {
+    calls.push(Object.fromEntries(new URL(request.url).searchParams))
+    return new Response(null, { status: 503 })
+  }, live)
+  assert.deepEqual(calls, [{
+    location: 'chubu_airport', application_type: 'status_change', submitted_from: '2025-02',
+    submission_timing: 'late', reporting_month: '2025-09', basis: 'reconstructed',
+  }])
+  assert.match(describe(result), /Chubu Airport status change group/)
+  assert.equal(result.outcome.reason, 'provider_error')
+})
+
+test('untrusted values and incomplete dates never trigger live requests', async () => {
+  let calls = 0
+  for (const patch of [
+    { submitted: 'Feb' }, { submitted: '2025-2' }, { report: '2026-13' }, { timing: 'mid&report=1' },
+    { bureau: 'Tokyo?x=y' }, { category: 'other' }, { url: 'https://elsewhere.invalid/' },
+  ]) {
+    const answer = await compare({ ...question, ...patch }, () => { calls++ }, live)
+    assert.notEqual(answer.outcome.status, 'compared')
+    assert.ok(!('direction' in answer.outcome))
+  }
+  assert.equal(calls, 0)
+})
+
+test('live transport only permits GET requests to the fixed comparison path', async () => {
+  let sent = 0
+  for (const request of [
+    new Request('https://www.jpvisapredict.com/other'), new Request(endpoint.replace('https:', 'http:')),
+    new Request('https://example.invalid/api/predictions/compare'), new Request(endpoint, { method: 'POST' }),
+  ]) await assert.rejects(() => fetchLive(request, () => { sent++ }))
+  assert.equal(sent, 0)
+})
+
+test('malformed, oversized, redirected, failed or timed out live calls fail closed', async () => {
+  const json = { headers: { 'content-type': 'application/json; charset=utf-8' } }
+  for (const [answer, reason] of [
+    [() => new Response('private details', json), 'invalid_response'],
+    [() => new Response('private details'), 'provider_error'],
+    [() => Response.redirect('https://elsewhere.invalid/'), 'provider_error'],
+    [() => new Response('private details', { status: 429 }), 'provider_error'],
+    [() => { throw new DOMException('private details', 'TimeoutError') }, 'provider_error'],
+    [() => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(65536))
+        controller.enqueue(new Uint8Array(1))
+        controller.close()
+      },
+    }), json), 'provider_error'],
+  ]) {
+    let calls = 0
+    const result = await compare(question, request => fetchLive(request, () => {
+      calls++
+      return answer()
+    }), live)
+    assert.equal(calls, 1)
+    assert.equal(result.outcome.reason, reason)
+    assert.ok(!('changeMonths' in result.outcome))
+    assert.doesNotMatch(JSON.stringify(result), /private details|synthetic|elsewhere/i)
+  }
+})
+
+test('live stdio advertises network use and asks for the year before fetching', { timeout: 10000 }, async () => {
+  await withClient(async (client, tools) => {
+    assert.equal(tools.length, 1)
+    assert.equal(tools[0].annotations.openWorldHint, true)
+    assert.equal(tools[0].annotations.readOnlyHint, true)
+    assert.match(tools[0].description, /www\.jpvisapredict\.com/)
+    const response = await ask(client, { ...question, submitted: 'February' })
+    assert.equal(response.structuredContent.outcome.status, 'clarification')
+    assert.match(response.content[0].text, /year and month/)
+  }, serverTransport(live))
+})

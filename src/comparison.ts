@@ -1,10 +1,20 @@
 import { z } from 'zod'
-import { basis, count, fallback, identifier, month, reasons, requestComparison, resolved, timing } from './endpoint.ts'
+import { basis, count, evidenceProblem, fallback, identifier, limitations, month, reasons, requestComparison, resolved, timing } from './endpoint.ts'
 
-const source = 'Synthetic fixtures for Japan Visa Predictions'
+const offlineSource = 'Synthetic fixtures for Japan Visa Predictions'
+const liveSource = 'Japan Visa Predictions (live)'
+export const bureaus = [
+  'Chubu Airport', 'Fukuoka', 'Haneda Airport', 'Hiroshima', 'Kansai Airport', 'Kobe',
+  'Nagoya', 'Naha', 'Narita Airport', 'Osaka', 'Sapporo', 'Sendai', 'Takamatsu',
+  'Tokyo', 'Total', 'Yokohama',
+]
+export const categories = [
+  'activities-outside-scope', 'extension', 'permanent-residence', 're-entry',
+  'residence-status-acquisition', 'status-change',
+]
 const group = z.strictObject({
-  bureau: z.literal('Tokyo'),
-  category: z.literal('permanent-residence'),
+  bureau: z.enum(bureaus),
+  category: z.enum(categories),
   submitted: month,
   timing,
 })
@@ -21,45 +31,50 @@ export const inputSchema = z.strictObject({
 const snapshot = z.strictObject({
   group,
   report: month,
-  status: z.literal('forecast'),
-  completionMonth: month,
+  status: z.enum(['projected', 'cleared', 'unavailable']),
+  completionMonth: month.nullable(),
+  reason: evidenceProblem.nullable(),
+  remainingMonths: count.nullable(),
   observed: z.strictObject({
-    scope: z.literal('bureau_application_type'), received: count, completed: count, pending: count,
-  }),
-  method: z.strictObject({ id: z.literal('M7'), version: identifier }),
+    scope: z.literal('location_application_type'), received: count, completed: count, pending: count,
+  }).nullable(),
+  method: z.strictObject({ id: z.literal('M7'), version: identifier, signature: identifier }),
   provenance: z.strictObject({
-    kind: z.literal('synthetic'),
+    kind: z.enum(['synthetic', 'live']),
     basis: resolved,
     reference: identifier,
     datasetRevision: identifier,
+    buildId: identifier,
     releaseId: identifier.nullable(),
-    releaseRevision: identifier.nullable(),
+    releaseRevision: z.int().positive().nullable(),
+    releaseKind: z.enum(['monthly', 'correction', 'model_revision']).nullable(),
+    supersedes: identifier.nullable(),
     generatedAt: z.string(),
     publishedAt: z.string().nullable(),
   }),
-  releaseStatus: z.literal('complete').nullable(),
   band: z.strictObject({ p20: month.nullable(), p80: month.nullable() }).optional(),
 })
 
-const identity = { group, timingDefaulted: z.boolean(), requestedBasis: basis }
-const cutoffs = { previousReport: month, currentReport: month }
+const evidence = {
+  group, timingDefaulted: z.boolean(), requestedBasis: basis,
+  previousReport: month, currentReport: month,
+  resolvedBasis: resolved.nullable(), fallbackReason: fallback.nullable(),
+  previous: snapshot, current: snapshot, limitations,
+}
 const errors = {
-  unsupported_input: 'Use Tokyo permanent residence, early, mid or late timing and valid YYYY-MM dates. ' +
+  unsupported_input: 'Check the bureau, category, submission timing and YYYY-MM dates. ' +
     'A selected report must be at or after submission.',
   provider_error: 'The comparison request failed.',
   invalid_response: 'The comparison evidence failed validation.',
 }
 
 export const outputSchema = z.strictObject({
-  source: z.literal(source),
+  source: z.enum([offlineSource, liveSource]),
   outcome: z.discriminatedUnion('status', [
     z.strictObject({
       status: z.literal('compared'),
-      ...identity, ...cutoffs,
+      ...evidence,
       resolvedBasis: resolved,
-      fallbackReason: fallback.nullable(),
-      previous: snapshot,
-      current: snapshot,
       changeMonths: z.int(),
       direction: z.enum(['earlier', 'unchanged', 'later']),
       previousRemainingMonths: count,
@@ -68,7 +83,7 @@ export const outputSchema = z.strictObject({
     }),
     z.strictObject({
       status: z.literal('unavailable'),
-      ...z.object({ ...identity, ...cutoffs }).partial().shape,
+      ...z.object(evidence).partial().shape,
       reason: z.enum([...Object.keys(reasons), ...Object.keys(errors)]),
       affectedReport: month.optional(),
       clearanceMonth: month.optional(),
@@ -82,33 +97,38 @@ export const outputSchema = z.strictObject({
   ]),
 })
 
-function result(outcome) {
-  return outputSchema.parse({ source, outcome })
-}
-
-function failure(reason, context = {}) {
-  return result({ ...context, status: 'unavailable', reason, message: errors[reason] })
-}
-
-function toSnapshot(side, group) {
-  const { scope, received, processed, pending } = side.observed
+function toSnapshot(side, group, live) {
+  const p = side.provenance
+  const counts = side.observed
   return {
     group, report: side.reporting_month, status: side.status,
-    completionMonth: side.p50_month,
-    observed: { scope, received, completed: processed, pending },
-    method: { id: side.method_id, version: side.model_version },
-    provenance: {
-      kind: side.source, basis: side.provenance,
-      reference: side.release_id ?? side.dataset_revision,
-      datasetRevision: side.dataset_revision, releaseId: side.release_id,
-      releaseRevision: side.release_revision, generatedAt: side.generated_at, publishedAt: side.published_at,
+    completionMonth: side.p50_month, remainingMonths: side.remaining_months, reason: side.reason,
+    observed: counts && {
+      scope: counts.scope, received: counts.received, completed: counts.processed, pending: counts.pending,
     },
-    releaseStatus: side.release_status,
+    method: { id: 'M7', version: p.model_version, signature: p.model_signature },
+    provenance: {
+      kind: live ? 'live' : 'synthetic', basis: p.source,
+      reference: p.release_id ?? p.dataset_revision,
+      datasetRevision: p.dataset_revision, buildId: p.build_id,
+      releaseId: p.release_id, releaseRevision: p.release_revision,
+      releaseKind: p.release_kind, supersedes: p.supersedes,
+      generatedAt: p.generated_at, publishedAt: p.published_at,
+    },
     ...(side.p20_month || side.p80_month ? { band: { p20: side.p20_month, p80: side.p80_month } } : {}),
   }
 }
 
-export async function compare(input: unknown, fetchResponse) {
+function code(label: string) {
+  return label.toLowerCase().replace(/[ -]/g, '_')
+}
+
+export async function compare(input: unknown, fetchResponse, { live = false } = {}) {
+  const result = outcome => outputSchema.parse({ source: live ? liveSource : offlineSource, outcome })
+  const failure = (reason, context = {}) => result({
+    ...context, status: 'unavailable', reason, message: errors[reason],
+  })
+
   const parsed = inputSchema.safeParse(input)
   if (!parsed.success) return failure('unsupported_input')
   const { bureau, category, timing, submitted, report, basis = 'auto' } = parsed.data
@@ -122,37 +142,51 @@ export async function compare(input: unknown, fetchResponse) {
     })
   }
 
-  const requested = group.safeParse({ bureau, category, submitted, timing: timing ?? 'mid' })
-  if (!requested.success || (report !== undefined &&
-      (!month.safeParse(report).success || report === '0001-01' || report < submitted))) {
+  // Only send known service identifiers, never free text from a question.
+  const selected = {
+    bureau: bureaus.find(value => code(value) === code(bureau)),
+    category: categories.find(value => code(value) === code(category)),
+    submitted, timing: timing ?? 'mid',
+  }
+  const requested = group.safeParse(selected)
+  if (!requested.success || (!live && (selected.bureau !== 'Tokyo' || selected.category !== 'permanent-residence')) ||
+      (report !== undefined && (!month.safeParse(report).success || report === '0001-01' || report < submitted))) {
     return failure('unsupported_input')
   }
 
   const identity = { group: requested.data, timingDefaulted: timing === undefined, requestedBasis: basis }
-  const answer = await requestComparison({ submitted, timing, report, basis }, fetchResponse)
+  const answer = await requestComparison({
+    location: code(selected.bureau), application_type: code(selected.category),
+    submitted, timing, report, basis, live,
+  }, fetchResponse)
   if (answer.error) return failure(answer.error, { ...identity, currentReport: report })
 
   const context = {
     ...identity,
     previousReport: answer.previous_reporting_month,
     currentReport: answer.current_reporting_month,
+    resolvedBasis: answer.resolved_basis,
+    fallbackReason: answer.fallback_reason,
+    limitations: answer.limitations,
+    ...(answer.previous && answer.current ? {
+      previous: toSnapshot(answer.previous, requested.data, live),
+      current: toSnapshot(answer.current, requested.data, live),
+    } : {}),
   }
   if (answer.status === 'unavailable') {
-    const { reporting_month: affectedReport, clearance_month: clearanceMonth } = answer.reason_params
+    const affectedReport = answer.reason_params.reporting_month
+    const affected = affectedReport === context.previousReport ? context.previous : context.current
     return result({
-      ...context, status: 'unavailable', reason: answer.reason_code, affectedReport, clearanceMonth,
-      message: reasons[answer.reason_code],
+      ...context, status: 'unavailable', reason: answer.reason, affectedReport,
+      ...(affected?.status === 'cleared' ? { clearanceMonth: affected.completionMonth } : {}),
+      message: reasons[answer.reason],
     })
   }
 
-  const previous = toSnapshot(answer.previous, requested.data)
-  const current = toSnapshot(answer.current, requested.data)
+  const { previous, current } = context
   return result({
-    ...context, status: 'compared', previous, current,
-    resolvedBasis: answer.resolved_basis, fallbackReason: answer.fallback_reason,
-    changeMonths: answer.change_months, direction: answer.direction,
-    previousRemainingMonths: answer.previous.remaining_months,
-    currentRemainingMonths: answer.current.remaining_months,
+    ...context, status: 'compared', changeMonths: answer.change_months, direction: answer.direction,
+    previousRemainingMonths: previous.remainingMonths, currentRemainingMonths: current.remainingMonths,
     message: answer.change_months === 0
       ? 'The estimated completion month stayed at ' + current.completionMonth + '.'
       : 'The estimated completion month moved from ' + previous.completionMonth + ' to ' + current.completionMonth + '.',
