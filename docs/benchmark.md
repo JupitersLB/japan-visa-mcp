@@ -14,16 +14,16 @@ Use `pnpm run benchmark --samples` to include every latency sample. The first JS
 
 ## Reference run
 
-Measured at [24bb6cb](https://github.com/JupitersLB/japan-visa-mcp/commit/24bb6cb101e05ca3619f1d6a26d97ee220de6b7d) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio and negotiated protocol 2025-11-25. All data came from the [synthetic provider](../src/synthetic-api.ts).
+Measured at [e90fcd8](https://github.com/JupitersLB/japan-visa-mcp/commit/e90fcd8afc93ad94e6fd74573f596709f593444f) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio and negotiated protocol 2025-11-25. All data came from the [synthetic provider](../src/synthetic-api.ts).
 
 | Shipped comparison tool | Completed questions | p50 | p95 |
 | --- | ---: | ---: | ---: |
-| Fresh server and SDK connection | 78 / 78 | 126.889 ms | 142.164 ms |
-| Reused server and connection | 1,300 / 1,300 | 0.097 ms | 0.221 ms |
+| Fresh server and SDK connection | 78 / 78 | 133.667 ms | 143.147 ms |
+| Reused server and connection | 1,300 / 1,300 | 0.147 ms | 0.365 ms |
 
 All 26 distinct questions matched the expected results. There were **6 correct movements, 3 correct unchanged estimates and 17 justified abstentions**. False changes, missed changes and unsupported comparisons were all zero. The timed repetitions measure latency and repeatability. They add no independent correctness cases.
 
-One pass used **26 tool calls** and **20 simulated comparison requests**, with 4,074 request bytes and 28,914 response bytes. There were zero live upstream calls and no timeouts. Timings will vary across machines and runs.
+One pass used **26 tool calls** and **20 simulated comparison requests**, with 4,055 request bytes and 41,852 response bytes. There were zero live upstream calls and no timeouts. Timings will vary across machines and runs.
 
 ## Why one comparison tool
 
@@ -48,12 +48,13 @@ The [26 fixed questions](../examples/cases.ts) use hand-calculated expectations.
 
 | Case | Expected observation |
 | --- | --- |
-| Mid-February 2025, reports ending in August, September and October | +1, 0 and −1 month respectively. Remaining waits change from 3 to 3, 3 to 2 and 2 to 0. |
-| Mid-February 2024, reports ending in January 2025 | The December 2024 estimate moves to February 2025. The signed difference is +2. |
-| Missing prior or current, different methods, stale or partial release, failed provider | Six distinct reasons for withholding a comparison |
+| Mid-February 2025, reports ending in August and September | +1 and 0 months respectively. Remaining waits change from 3 to 3 and 3 to 2. |
+| Mid-May 2025, reports ending in October | December → November 2025, one month earlier. The wait falls from 3 months to 1. |
+| Mid-February 2024, reports ending in January 2025 | The December and January reports estimate January and March 2025 respectively. The signed difference is +2. |
+| Missing prior or current, different methods, stale or incomplete evidence, failed provider | Six distinct reasons for withholding a comparison |
 | Latest and explicit February 2026 published estimates | May → April, one month earlier. The same question on reconstructed evidence stays at April. |
 | January 2026 version mismatch and December 2025 missing publication | Automatic replay with a specific fallback reason. Published-only calls abstain. |
-| Insufficient replay history, cleared queue, submission after previous report | Withhold movement and direction |
+| Incomplete replay evidence, cleared queue, submission after previous report | Withhold movement and direction |
 | Missing year or submission, invalid month, unknown bureau, category or timing | Two clarification requests and four unsupported inputs |
 
 For a correct comparison the signed movement, direction, basis, fallback reason, both estimated dates and both waits must match. A false change is a non-zero delta on a steady case. A missed change means zero or no comparison on a moving case. The wrong sign or magnitude also fails exact scoring. A justified abstention has the expected status and reason with no delta or direction. Any comparison on an abstention case counts as unsupported. The [scorer](../benchmark/score.ts) reports failed case names and the run exits unsuccessfully on a mismatch.
