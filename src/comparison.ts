@@ -113,7 +113,7 @@ export async function compare(input: unknown, fetchResponse) {
   if (!parsed.success) return failure('unsupported_input')
   const { bureau, category, timing, submitted, report, basis = 'auto' } = parsed.data
   const submission = submitted?.trim()
-  const monthName = /^(january|february|march|april|may|june|july|august|september|october|november|december)$/i
+  const monthName = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|jun(e)?|jul(y)?|aug(ust)?|sep(t|tember)?|oct(ober)?|nov(ember)?|dec(ember)?)\.?$/i
   if (!submission || /^[0-9]{1,2}$/.test(submission) || monthName.test(submission)) {
     return result({
       status: 'clarification',

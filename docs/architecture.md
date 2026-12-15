@@ -88,6 +88,8 @@ A `compared` response echoes the group, requested basis, effective timing and ad
 | `reconstructed` | Both estimates use the same dataset revision. Generation time records the replay. Release IDs, publication times and release status are null. Later corrections may affect both results. |
 | `auto` | Prefer the published pair. A reconstructed pair requires a `fallback_reason` of `missing_published_history` or `incompatible_version`. |
 
+For this draft, generation must follow the end of the reporting month in Japan. Both reconstructed estimates use the later cutoff for this check because they share one input revision. Separate published releases must have distinct publication instants.
+
 The tool rejects mixed pairs, silent switches of an explicit basis, incorrect reporting months, inconsistent waits or movement, and out-of-order uncertainty bands. An outage never triggers local reconstruction. Only the upstream service can establish coverage, freshness or actual publication.
 
 ### Reading the result

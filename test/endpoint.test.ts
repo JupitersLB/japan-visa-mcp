@@ -105,3 +105,20 @@ test('HTTP status, transport failures and invalid JSON stay separate from a miss
   ]) assert.deepEqual(await requestComparison(input, send), { error: 'provider_error' })
   assert.deepEqual(await requestComparison(input, () => new Response('not JSON')), { error: 'invalid_response' })
 })
+
+test('forecasts require a closed reporting month in Japan and distinct publication instants', async () => {
+  const query = { ...input, report: '2026-02', basis: 'published' }
+  const valid = await requestComparison(query, syntheticResponse)
+  valid.current.generated_at = '2026-02-28T15:00:00Z' // 1 March, 00:00 JST
+  assert.deepEqual(await requestComparison(query, () => Response.json(valid)), valid)
+
+  await reject(query, b => { b.current.generated_at = '2026-02-28T14:59:59Z' })
+  await reject(query, b => {
+    b.current.generated_at = '1899-12-31T00:00:00Z'
+    b.current.published_at = '1900-01-01T00:00:00Z'
+  })
+  await reject(query, b => { b.previous.published_at = '2026-03-10T19:00:00+09:00' })
+  const replay = { ...input, report: '2026-01', basis: 'reconstructed' }
+  await reject(replay, b => { b.previous.generated_at = '1900-01-01T00:00:00Z' })
+  await reject(replay, b => { b.previous.generated_at = '2026-01-31T23:59:59+09:00' })
+})

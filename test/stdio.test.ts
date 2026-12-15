@@ -82,6 +82,10 @@ test('discover and call the read-only comparison over stdio', { timeout: 15000 }
       })
     }
 
+    const abbreviated = await ask(client, { bureau: 'Tokyo', category: 'permanent-residence', submitted: 'Feb' })
+    assert.equal(abbreviated.structuredContent.outcome.status, 'clarification')
+    assert.match(abbreviated.content[0].text, /year and month/)
+
     const malformed = await client.callTool({ name: tools[0].name, arguments: {} })
     assert.equal(malformed.isError, true)
     assert.equal(malformed.structuredContent, undefined)

@@ -87,6 +87,13 @@ function matchesGroup(actual: z.infer<typeof group>, expected: z.infer<typeof gr
   return Object.keys(expected).every(key => actual[key] === expected[key])
 }
 
+function afterCutoff(timestamp: string, report: string) {
+  // Full-month statistics become eligible at midnight on the next month in Japan.
+  const start = new Date(report + '-01T00:00:00Z')
+  const next = start.setUTCMonth(start.getUTCMonth() + 1)
+  return Date.parse(timestamp) >= next - 9 * 60 * 60 * 1000
+}
+
 function validForecast(side: z.infer<typeof forecast>, report: string, body: z.infer<typeof response>) {
   if (!matchesGroup(side.group, body.group) || side.reporting_month !== report ||
       side.provenance !== body.resolved_basis || body.group.submitted_from > report ||
@@ -96,10 +103,13 @@ function validForecast(side: z.infer<typeof forecast>, report: string, body: z.i
   if (side.p80_month && side.p80_month < side.p50_month) return false
 
   if (side.provenance === 'reconstructed') {
-    return side.release_status === null && side.published_at === null &&
+    // Both sides use a single revision containing the later month's observations.
+    return afterCutoff(side.generated_at, body.current_reporting_month) &&
+      side.release_status === null && side.published_at === null &&
       side.release_id === null && side.release_revision === null
   }
-  return side.release_status === 'complete' && side.release_id !== null &&
+  return afterCutoff(side.generated_at, report) &&
+    side.release_status === 'complete' && side.release_id !== null &&
     side.release_revision !== null && side.published_at !== null &&
     Date.parse(side.generated_at) <= Date.parse(side.published_at)
 }
@@ -127,7 +137,8 @@ function consistent(body, expected, input) {
   if (!validForecast(previous, prior, body) || !validForecast(current, report, body) ||
       previous.model_version !== current.model_version) return false
   if (selected === 'reconstructed' && previous.dataset_revision !== current.dataset_revision) return false
-  if (selected === 'published' && previous.release_id === current.release_id) return false
+  if (selected === 'published' && (previous.release_id === current.release_id ||
+      Date.parse(previous.published_at) === Date.parse(current.published_at))) return false
 
   const change = index(current.p50_month) - index(previous.p50_month)
   return body.change_months === change &&

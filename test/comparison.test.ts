@@ -65,7 +65,7 @@ for (const [input, reason] of [
 }
 
 test('asks for the submission year without fetching reports', async () => {
-  for (const submitted of ['02', 'February', undefined]) {
+  for (const submitted of ['02', 'February', 'Feb', 'feb.', 'Sept', 'Sep.', undefined]) {
     const answer = await compare({ ...query, submitted }, () => assert.fail('unexpected lookup'))
     assert.equal(answer.outcome.status, 'clarification')
     assert.equal(answer.outcome.reason, 'submission_required')
