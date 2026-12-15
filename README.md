@@ -16,6 +16,12 @@ The estimates describe groups of applications. The server has no access to indiv
 
 ## Development
 
-This repository starts with the design. I’ll publish the implementation, architecture diagrams and reproducible benchmarks here as I go. There’s no package to install yet.
+The comparison contract and test fixtures run locally on Node.js 24 (24.12.0 or later within 24.x). Use pnpm 10.34.10 for the TypeScript project. The fixtures are synthetic and exercise the comparisons without credentials. The MCP transport is still in development.
+
+```sh
+corepack enable pnpm
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm test
+```
 
 In the meantime, you can [try the forecasting tool](https://www.jpvisapredict.com/) or [read how the estimates are calculated](https://www.jpvisapredict.com/methodology).
