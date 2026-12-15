@@ -2,7 +2,7 @@
 
 [How the server works](architecture.md) · [Run the demo](../README.md#try-it)
 
-From a [fresh checkout](../README.md#try-it) with Node.js 24 (24.12.0 or later within 24.x), run the following commands. No service credentials are needed.
+From a [fresh checkout](../README.md#try-it) with the supported Node.js 24 LTS runtime, run the following commands. No service credentials are needed.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts

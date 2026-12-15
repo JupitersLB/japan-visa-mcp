@@ -6,7 +6,9 @@ This [Model Context Protocol](https://modelcontextprotocol.io/) server compares 
 
 ## Try it
 
-Use Node.js 24 (24.12.0 or later within 24.x) and pnpm 10.34.10. Node runs the TypeScript files directly. Corepack selects the version of pnpm pinned in `package.json`. After installation the demo, tests and benchmark run offline. They need no account, API key or model.
+Use an up-to-date Node.js 24 LTS runtime (24.24.0 or later in the 24.x line) and pnpm 10.34.10. With nvm, run `nvm install` inside the checkout to select the version in `.nvmrc`. Node runs the TypeScript files directly. Corepack selects the pnpm version pinned in `package.json`.
+
+After installation the demo, tests and benchmark run offline. They need no account, API key or model.
 
 ```sh
 git clone --branch setup-mcp https://github.com/JupitersLB/japan-visa-mcp.git
@@ -68,7 +70,7 @@ For clients using an `mcpServers` configuration, substitute the absolute path to
 }
 ```
 
-Append `"--live"` to the `args` array to enable live access. The client must be able to find Node.js 24 (24.12.0 or later within 24.x). The server waits for MCP messages on standard input. Use `pnpm run demo` or `pnpm run live` for terminal questions.
+Append `"--live"` to the `args` array to enable live access. Check the Node.js version your MCP client uses. If its PATH differs from your terminal, replace `node` with the absolute path printed by `node -p "process.execPath"` under the supported runtime. The server waits for MCP messages on standard input. Use `pnpm run demo` or `pnpm run live` for terminal questions.
 
 ## Choose a group and reports
 

@@ -1,6 +1,6 @@
 # Contributing to Japan Visa MCP
 
-Start with the [offline example](README.md#try-it). The project uses Node.js 24 (24.12.0 or newer in the 24.x line), pnpm, TypeScript modules and the built-in Node test runner.
+Start with the [offline example](README.md#try-it). The project uses Node.js 24 LTS (24.24.0 or newer in the 24.x line), pnpm, TypeScript modules and the built-in Node test runner.
 
 ## Check a change
 
