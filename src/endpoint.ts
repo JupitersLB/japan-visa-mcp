@@ -1,5 +1,6 @@
 import { apiResponse } from './api-response.ts'
 import { matchesRequest, type Expected } from './evidence.ts'
+import { limitLiveReads } from './live-limits.ts'
 import type { Answer, Provider } from './provider.ts'
 import { serviceCode, type Question } from './question.ts'
 
@@ -13,10 +14,11 @@ interface Options {
   live?: boolean
   send: Send
   now?: () => number
+  elapsed?: () => number
 }
 
 // Bind the route, freshness policy and transport once, outside the tool arguments.
-export function createProvider({ live = false, send, now = Date.now }: Options): Provider {
+export function createProvider({ live = false, send, now = Date.now, elapsed }: Options): Provider {
   function read(question: Question) {
     const { group, timingDefaulted, requestedBasis, report } = question
     const expected = {
@@ -33,7 +35,7 @@ export function createProvider({ live = false, send, now = Date.now }: Options):
     return requestComparison(url, { ...question, group: expected, live }, send, now)
   }
 
-  return { live, read }
+  return { live, read: live ? limitLiveReads(read, elapsed) : read }
 }
 
 async function requestComparison(

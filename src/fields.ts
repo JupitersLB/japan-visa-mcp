@@ -52,6 +52,8 @@ export const reasonCodes = Object.keys(reasons) as (keyof typeof reasons)[]
 export const localErrors = {
   unsupported_input: 'Check the bureau, category, submission timing and YYYY-MM dates. ' +
     'A selected report must be at or after submission.',
+  busy: 'Two live comparisons are already in progress. Try again when one finishes.',
+  rate_limited: 'The live request limit has been reached. Try again in a minute.',
   provider_error: 'The comparison request failed.',
   invalid_response: 'The comparison evidence failed validation.',
 }
