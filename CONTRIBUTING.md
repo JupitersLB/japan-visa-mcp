@@ -11,6 +11,8 @@ pnpm run check
 
 `pnpm run check` runs `git diff --check HEAD` for whitespace errors in tracked changes, then `pnpm run typecheck`, the test suite and the offline benchmark. The benchmark checks answers before timing them. It fails on an incorrect answer and has no machine-specific latency threshold. Stage new files before the final check so Git includes them.
 
+[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `setup-mcp` and `master`. It installs the locked dependencies with install scripts disabled, runs `pnpm run check` and exercises `pnpm run demo`. All three use the Node.js version in [.nvmrc](.nvmrc). The tests, benchmark and demo use synthetic data and require no access to Japan Visa Predictions.
+
 | While working on | Focused check |
 | --- | --- |
 | Group names, input defaults or monthly cutoffs | `node --test test/question.test.ts test/calendar.test.ts` |

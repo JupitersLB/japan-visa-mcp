@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [master, setup-mcp]
+  pull_request:
+    branches: [master, setup-mcp]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Offline MCP checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Enable the pinned pnpm version
+        run: corepack enable pnpm
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Type-check, run tests and check benchmark answers
+        run: pnpm run check
+      - name: Run the credential-free demo
+        run: pnpm run demo
