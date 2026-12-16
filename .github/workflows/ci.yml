@@ -70,6 +70,27 @@ jobs:
         if: steps.scope.outputs.mode != 'quick'
         run: pnpm run check:release
 
+      - name: Rehearse the release command offline without credentials
+        if: steps.scope.outputs.mode != 'quick'
+        shell: bash
+        run: |
+          # Exercise the same script and directory layout used by the protected job.
+          script=$(yq -er '.jobs.stage.steps[] | select(.id == "stage_archive") | .run' .github/workflows/release.yml)
+          version=$(node -p "require('./package.json').version")
+          file="artifacts/japan-visa-mcp-$version.tgz"
+          sha256=$(sha256sum "$file" | cut -d ' ' -f 1)
+          integrity="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+          sandbox=$(mktemp -d)
+          mkdir "$sandbox/incoming"
+          cp "$file" "$sandbox/incoming/"
+          cd "$sandbox"
+          env -i PATH="$PATH" HOME="$sandbox" GIT_ALLOW_PROTOCOL='' \
+            GITHUB_REF_NAME="v$version" EXPECTED_SHA256="$sha256" \
+            npm_config_offline=true npm_config_dry_run=true npm_config_json=true \
+            bash -eo pipefail -c "$script" > result.json
+          jq -e --arg integrity "$integrity" --arg version "$version" \
+            '."japan-visa-mcp" | .version == $version and .integrity == $integrity' result.json
+
       # Only milestone and tag pushes produce a downloadable candidate.
       - name: Record the tested tarball digest
         id: digest

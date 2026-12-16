@@ -21,6 +21,8 @@ flowchart TD
     M --> N["Verify public package before MCP registration"]
 ```
 
+Full CI also runs the staging script against a copy of the archive in an isolated directory. npm runs offline in dry-run mode without credentials. CI checks the version and SHA-512 integrity that npm reports. Actual signing and staging require the protected job.
+
 ## Prepare a milestone
 
 1. Require the dependency audit and MCP checks on pull requests into `master`. Use the check names reported by GitHub after the first run. Restrict changes to workflows, the package allowlist and the Registry entry through review.
@@ -60,12 +62,12 @@ Only the environment job can request an OIDC token. It downloads the artifact by
 
 ## Verify the published package
 
-For releases from 0.1.1 onwards, check the **Provenance** section on [npm](https://www.npmjs.com/package/japan-visa-mcp). Follow the source and build links to confirm the exact commit behind the protected tag and the successful `release.yml` run in this repository. The first release, 0.1.0, was staged manually and has no npm provenance statement.
+For releases from 0.1.2 onwards, check the **Provenance** section on [npm](https://www.npmjs.com/package/japan-visa-mcp). Follow the source and build links to confirm the exact commit behind the protected tag and the successful `release.yml` run in this repository. The first release, 0.1.0, was staged manually and has no npm provenance statement.
 
 From the directory containing the verified tag archive, set the version under review and compare the registry integrity value with the local SHA-512 digest.
 
 ```sh
-version=0.1.1
+version=0.1.2
 file="japan-visa-mcp-$version.tgz"
 expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
 test "$(pnpm view "japan-visa-mcp@$version" dist.integrity --registry=https://registry.npmjs.org)" = "$expected"
