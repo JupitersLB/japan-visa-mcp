@@ -52,4 +52,4 @@ jobs:
             exit 1
           fi
           echo "$EXPECTED_SHA256  $file" | sha256sum --check --strict
-          npm stage publish "$file" --access public --ignore-scripts --registry=https://registry.npmjs.org
+          npm stage publish "$file" --provenance --access public --ignore-scripts --registry=https://registry.npmjs.org

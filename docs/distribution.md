@@ -1,37 +1,49 @@
 # Japan Visa MCP
 
-A local, read-only MCP server for comparing estimated completion months between two reports from [Japan Visa Predictions](https://www.jpvisapredict.com/). It compares groups of applicants. It cannot predict the decision on an individual application.
+Compare the estimated completion month for a group of Japan visa applicants across two monthly reports from [Japan Visa Predictions](https://www.jpvisapredict.com/). The local MCP server exposes one read-only tool, `compare_completion_month`. It cannot check an individual application or predict approval.
 
-## Run the local package
+[Source for 0.1.1](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.1) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/latest) · [Tool reference](https://github.com/JupitersLB/japan-visa-mcp#choose-a-group-and-reports)
 
-Version 0.1.0 is prepared for review. It has not been published to npm or the MCP Registry. Use an archive you built or verified. The example requires Node.js 24.24.0 or newer in the 24.x line and pnpm 10.34.10.
+## Connect your client
 
-In the [source checkout](https://github.com/JupitersLB/japan-visa-mcp), run the following commands.
-
-```sh
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm run package
-```
-
-Use the absolute path to the generated archive in your MCP client's configuration. The first launch may need to download dependencies from npm. After installation, the default tool uses labelled synthetic examples and needs no API key.
+Use **Node.js 24 LTS** (24.24.0 or newer within 24.x) and **pnpm** (tested with 10.34.10). Add the following entry to a client that supports `mcpServers` and restart it.
 
 ```json
 {
   "mcpServers": {
     "japan-visa": {
       "command": "pnpm",
-      "args": ["dlx", "/absolute/path/to/artifacts/japan-visa-mcp-0.1.0.tgz"]
+      "args": ["dlx", "japan-visa-mcp@0.1.1"]
     }
   }
 }
 ```
 
-The executable waits for MCP messages on standard input. Ask your client to call `compare_completion_month` for Tokyo permanent residence, submitted February 2025, with September 2025 as the report. Both reports estimate November 2025. The remaining wait drops from three months to two.
+pnpm fetches the [published package](https://www.npmjs.com/package/japan-visa-mcp) on first use. The executable waits for MCP messages over stdio. **Demo mode uses labelled synthetic data** and requires no account or API key.
 
-## Opt into live comparisons
+## Try a comparison
 
-Append `"--live"` to the arguments only if you want accepted questions to send group details to `www.jpvisapredict.com`. The HTTPS query includes bureau, category, submission month, basis and any explicit timing and report month. The service can log these fields. Avoid personal details. No credentials are needed.
+> For permanent residence applications submitted in Tokyo in February 2025, did the estimated completion month change between the August and September 2025 reports?
 
-The server identifies reconstructed evidence and reports when the pair is missing or incompatible. Live failures never fall back to invented reports.
+**Synthetic result** · Both reports estimate **November 2025**. The remaining wait drops from three months to two as time passes. If you ask for the July 2025 report instead, the demo returns `unavailable` because it has no earlier report for that comparison.
 
-The [source repository](https://github.com/JupitersLB/japan-visa-mcp) includes the comparison contract, examples and security policy. The MIT licence covers this package. The upstream forecast service and its data remain separate.
+## Enable live data
+
+Append `"--live"` to the `args` array and restart the server. Only enable this mode if you want accepted questions sent to `www.jpvisapredict.com`. The HTTPS query includes the bureau, category, submission month and basis, plus timing and report month when supplied. The service can log those details. Avoid identifying information. The server sends no credentials or chat transcript.
+
+The default `auto` basis prefers compatible published estimates. If the archive is incomplete or model versions differ, the service can reconstruct both estimates and explain the fallback. Reconstructions can reflect later corrections. Use `published` to require two compatible archived estimates. Live failures never switch to synthetic results.
+
+## Inspect or build the package
+
+Check out [v0.1.1](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.1) to build this version. The repository contains the example client and [build instructions](https://github.com/JupitersLB/japan-visa-mcp/blob/master/CONTRIBUTING.md). Run these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run package
+```
+
+To test that build, replace `japan-visa-mcp@0.1.1` in the client configuration with the absolute path to `artifacts/japan-visa-mcp-0.1.1.tgz`.
+
+[Security and privacy](https://github.com/JupitersLB/japan-visa-mcp/blob/master/SECURITY.md) · [MIT licence](https://github.com/JupitersLB/japan-visa-mcp/blob/master/LICENSE)
+
+The licence covers this package. The upstream forecasting service and its data remain separate.

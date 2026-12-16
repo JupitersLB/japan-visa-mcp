@@ -24,7 +24,7 @@ flowchart TD
 ## Prepare a milestone
 
 1. Require the dependency audit and MCP checks on pull requests into `master`. Use the check names reported by GitHub after the first run. Restrict changes to workflows, the package allowlist and the Registry entry through review.
-2. Update the version in [package.json](../package.json), both versions in [server.json](../server.json) and the [package guide](distribution.md). Review the release notes and package instructions, including any wording about publication status.
+2. Update the version in [package.json](../package.json), both versions in [server.json](../server.json) and the pnpm examples in the [README](../README.md) and [package guide](distribution.md), including the source tag and tarball name. Review the release notes and package instructions, including any wording about publication status.
 3. Merge the reviewed change. Inspect the successful `master` run's archive, file list and digest. Create a protected `vX.Y.Z` tag on the chosen milestone only after release approval.
 
 The [release workflow](../.github/workflows/release.yml) accepts new version tags. Its [guard](../scripts/verify-release.ts) requires the exact package version, event commit, checked-out commit and tag target to agree. The commit must be on the first-parent history of `origin/master`. A merged topic commit on its own cannot qualify. Moved or deleted tags do not trigger delivery.
@@ -47,7 +47,7 @@ Leave `NPM_STAGING_ENABLED` unset. npm requires an existing package to [configur
 
 For that first release, an authorised maintainer can use npm CLI 11.15.0 or later to stage the exact reviewed tarball with `npm stage publish ./japan-visa-mcp-X.Y.Z.tgz --access public --ignore-scripts`. Replace the version with the approved one. The repository root stays private to npm. Review the staged contents and digest before approving with 2FA.
 
-## Optional staging for later releases
+## Trusted staging for later releases
 
 The following controls require configuration by the repository and npm owners. The workflow does not configure them.
 
@@ -58,6 +58,22 @@ The following controls require configuration by the repository and npm owners. T
 
 Only the environment job can request an OIDC token. It downloads the artifact by ID from the same run, checks the digest from the verification job and submits the tested tarball to npm staging. It has no checkout or dependency installation. If a run fails, check npm for a pending or published version before retrying. Review and approve staged versions on npm with 2FA.
 
+## Verify the published package
+
+For releases from 0.1.1 onwards, check the **Provenance** section on [npm](https://www.npmjs.com/package/japan-visa-mcp). Follow the source and build links to confirm the exact commit behind the protected tag and the successful `release.yml` run in this repository. The first release, 0.1.0, was staged manually and has no npm provenance statement.
+
+From the directory containing the verified tag archive, set the version under review and compare the registry integrity value with the local SHA-512 digest.
+
+```sh
+version=0.1.1
+file="japan-visa-mcp-$version.tgz"
+expected="sha512-$(openssl dgst -sha512 -binary "$file" | openssl base64 -A)"
+test "$(pnpm view "japan-visa-mcp@$version" dist.integrity --registry=https://registry.npmjs.org)" = "$expected"
+pnpm view "japan-visa-mcp@$version" mcpName dist.attestations --json --registry=https://registry.npmjs.org
+```
+
+Check that `mcpName` matches [server.json](../server.json) at the tag. Stop if the integrity check fails, the attestation is missing or the source differs. Recheck the published CLI with the [synthetic example](../README.md#example-comparison).
+
 ## MCP Registry handoff
 
-After npm approval, verify the published version, archive integrity, provenance where available and `mcpName` against the tagged files. Recheck the published CLI with synthetic examples. The [MCP Registry](https://modelcontextprotocol.io/registry/quickstart) verifies package ownership against npm. An authorised maintainer can then submit the tagged `server.json` separately. Neither MCP registration nor a GitHub Release runs automatically.
+Registry versions are published separately and may lag behind npm. The [MCP Registry](https://modelcontextprotocol.io/registry/quickstart) verifies package ownership against npm. An authorised maintainer can then submit the tagged `server.json` separately. Neither MCP registration nor a GitHub Release runs automatically.
