@@ -6,13 +6,20 @@ This [Model Context Protocol](https://modelcontextprotocol.io/) server compares 
 
 ## Try it
 
-Use an up-to-date Node.js 24 LTS runtime (24.24.0 or later in the 24.x line) and pnpm 10.34.10. With nvm, run `nvm install` inside the checkout to select the version in `.nvmrc`. Node runs the TypeScript files directly. Corepack selects the pnpm version pinned in `package.json`.
-
-After installation the demo, tests and benchmark run offline. They need no account, API key or model.
+Clone the repository. The default branch, `master`, tracks milestones.
 
 ```sh
-git clone --branch setup-mcp https://github.com/JupitersLB/japan-visa-mcp.git
+git clone https://github.com/JupitersLB/japan-visa-mcp.git
 cd japan-visa-mcp
+```
+
+**Development preview** — If your checkout contains only the project introduction, run `git switch setup-mcp` before continuing. You can also use that branch to try changes between milestones.
+
+Use Node.js 24 LTS (24.24.0 or later in the 24.x line) and pnpm 10.34.10. With nvm, run `nvm install` here to select the version in [.nvmrc](.nvmrc). Node runs the TypeScript files directly. Corepack selects the pnpm version pinned in `package.json`.
+
+After installation the tests, benchmark and demo run offline. They need no account, API key or model.
+
+```sh
 corepack enable pnpm
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run typecheck
@@ -99,7 +106,7 @@ The client prints a short explanation and, for a single question, structured evi
 
 Each estimate includes its source and method, with observed activity and P20–P80 ranges where available. Group statistics cannot establish a cause, a personal decision date or an approval probability. See the [forecasting methodology](https://www.jpvisapredict.com/methodology).
 
-[Follow a request](docs/architecture.md) · [Reproduce the benchmark](docs/benchmark.md) · [Contribute](CONTRIBUTING.md)
+[Follow a request](docs/architecture.md) · [Reproduce the benchmark](docs/benchmark.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
 
 ## Licence
 
