@@ -1,4 +1,4 @@
-// Preloaded only by the live stdio test. Substitute the HTTP service inside the child process.
+// Preloaded only by the live stdio tests. Substitute the HTTP service inside the child process.
 import assert from 'node:assert/strict'
 
 let requests = 0

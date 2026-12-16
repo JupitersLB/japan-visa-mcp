@@ -1,10 +1,11 @@
+#!/usr/bin/env node
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { createServer } from './mcp/tool.ts'
 import { createProvider } from './predictions/provider.ts'
 
 const args = process.argv.slice(2)
 if (args.length > 1 || (args.length === 1 && args[0] !== '--live')) {
-  console.error('Usage: node src/server.ts [--live]')
+  console.error('Usage: japan-visa-mcp [--live]')
   process.exit(1)
 }
 

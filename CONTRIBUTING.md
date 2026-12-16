@@ -16,9 +16,9 @@ pnpm install --frozen-lockfile --ignore-scripts
 pnpm run check
 ```
 
-`pnpm run check` runs `git diff --check HEAD` for whitespace errors in tracked changes, then `pnpm run typecheck`, the test suite and the offline benchmark. The benchmark checks answers before timing them. It fails on an incorrect answer and has no machine-specific latency threshold. Stage new files before the final check so Git includes them.
+`pnpm run check` runs `git diff --check HEAD` for whitespace errors in tracked changes, then `pnpm run typecheck`, the offline tests (including a real package build and inspection) and the offline benchmark. The benchmark checks answers before timing them. It fails on an incorrect answer and has no machine-specific latency threshold. Stage new files before the final check so Git includes them.
 
-[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `setup-mcp` and `master`. It installs the locked dependencies with install scripts disabled, runs `pnpm run check` and exercises `pnpm run demo`. All three use the Node.js version in [.nvmrc](.nvmrc). The tests, benchmark and demo use synthetic data and require no access to Japan Visa Predictions.
+[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `setup-mcp` and `master`. It installs the locked dependencies with install scripts disabled, runs `pnpm run check` and exercises `pnpm run demo`. It also runs the separate package installation and Registry checks below. The workflow uses the Node.js version in [.nvmrc](.nvmrc). The tests, benchmark and demo use synthetic data and require no access to Japan Visa Predictions.
 
 ### Test at the boundary
 
@@ -32,6 +32,21 @@ pnpm run check
 Add a `*.test.ts` file under [test/e2e](test/e2e) for behaviour a user can see or [test/integration](test/integration) for interactions between components. Cover ordinary helpers through those paths. Reserve isolated unit tests for exceptionally complex logic that is hard to exercise through either boundary.
 
 Run one file with `node --test test/integration/reporting.test.ts`. Use `pnpm run demo` to read the explanations a client receives.
+
+## Check the npm distribution
+
+Use Node and pnpm as above, plus `tar` on macOS or Linux. The development checkout stays private to npm. Build from reviewed source with the locked dependencies installed.
+
+| Command | What it checks | Network after setup |
+| --- | --- | --- |
+| `pnpm run build` | Compiles the server and its runtime imports into `dist/` for inspection | None |
+| `pnpm run package` | Builds a fresh tarball in `artifacts/`, checks its contents and prints its SHA-256 | None |
+| `pnpm run test:package` | Rebuilds the tarball, installs it in a clean consumer with scripts disabled and compares the installed CLI against the source client over stdio | May fetch public npm dependencies |
+| `pnpm run check:registry` | Checks [server.json](server.json) against the dated, digest-pinned [official schema](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) | Fetches the schema over HTTPS |
+
+Use [the package guide](docs/distribution.md) to configure a client. Node's [TypeScript loader](https://nodejs.org/api/typescript.html#type-stripping-in-dependencies) does not generally strip types inside installed dependencies. [The build](tsconfig.build.json) emits JavaScript and rewrites relative imports, including the selected demo or live transport.
+
+Keep the explicit `files` list in [package.json](package.json) in sync with the server's emitted modules. Update the package version, both Registry versions and the archive path in the package guide together. Keep `mcpName` identical to the Registry name. Adding a flag or changing the default requires reviewing the [launch checks](scripts/metadata.ts). Investigate a schema digest change against the upstream specification before updating the pin.
 
 ## Security checks
 
@@ -49,7 +64,7 @@ Report a suspected security issue using the [private reporting instructions](SEC
 
 ## Code conventions
 
-- Write TypeScript that Node can run directly. Use `import type` for types and keep the explicit `.ts` extension in relative imports. There is no build step.
+- Write TypeScript that Node can run directly. Use `import type` for types and keep the explicit `.ts` extension in relative imports. Only distribution needs compilation.
 - Run `pnpm run typecheck` for strict checks across the server, clients, tests and benchmark. Infer types from the validation schemas. Check untrusted values at runtime before using them.
 - Follow [.editorconfig](.editorconfig). Use UTF-8, LF, two spaces, single quotes and no trailing semicolons. Aim for 120 characters or fewer per TypeScript line.
 - Use named exports. Group Node imports, packages and local modules in that order. Use camelCase in TypeScript and keep public API field names at the boundary that owns them.

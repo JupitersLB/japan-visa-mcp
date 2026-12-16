@@ -57,6 +57,8 @@ pnpm run live '{"bureau":"Tokyo","category":"permanent-residence","submitted":"2
 
 ## Connect an MCP client
 
+You can also [build and run a local npm package](docs/distribution.md). It includes a compiled executable and the offline examples. There is no public npm release yet.
+
 For clients using an `mcpServers` configuration, substitute the absolute path to your checkout. This configuration runs offline.
 
 ```json

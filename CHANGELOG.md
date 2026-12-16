@@ -6,6 +6,7 @@
 
 ### Added
 
+- A locally installable npm archive with a compiled CLI, package integrity checks and MCP Registry metadata. Registry publication is pending.
 - A read-only `compare_completion_month` tool for local MCP clients. It compares consecutive monthly estimates for one applicant group and reports changes in completion month and remaining wait separately.
 - A credential-free demo with labelled synthetic reports, plus opt-in live comparisons through Japan Visa Predictions.
 - Evidence for both estimates, including report months, method and source. The tool asks for a missing submission year and explains when it cannot make a reliable comparison.

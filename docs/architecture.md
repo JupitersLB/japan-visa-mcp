@@ -4,6 +4,22 @@
 
 A comparison answers one question about a group. It reports how the **estimated completion month** moved between two successive reporting cutoffs. It cannot establish an individual decision date or likelihood of approval.
 
+## Distribution
+
+The source checkout and local npm package use the same [entry point](../src/server.ts). TypeScript emits only the server's dependency graph. The example client and benchmark stay in the checkout.
+
+```mermaid
+flowchart LR
+    S["TypeScript server"] --> B["Compile in an empty directory"]
+    B --> T["Pack approved files"]
+    T --> V["Check archive, manifest and executable"]
+    R["server.json"] --> V
+    V --> I["Install locally with scripts disabled"]
+    I --> C["Real MCP client over stdio"]
+```
+
+The [package guide](distribution.md) is the archive README. The [Registry descriptor](../server.json) advertises a local npm package over stdio with no live arguments. No remote MCP endpoint is required.
+
 ## Service boundary
 
 ```mermaid

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.JupitersLB/japan-visa-mcp",
+  "title": "Japan Visa MCP",
+  "description": "Compare monthly Japan visa completion estimates for an applicant group. Synthetic by default.",
+  "repository": {
+    "url": "https://github.com/JupitersLB/japan-visa-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "japan-visa-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

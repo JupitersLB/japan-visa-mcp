@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Offline MCP checks
+    name: MCP and package checks
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -30,3 +30,7 @@ jobs:
         run: pnpm run check
       - name: Run the credential-free demo
         run: pnpm run demo
+      - name: Install the local tarball and exercise the CLI over stdio
+        run: pnpm run test:package
+      - name: Validate server.json against the pinned MCP Registry schema
+        run: pnpm run check:registry
