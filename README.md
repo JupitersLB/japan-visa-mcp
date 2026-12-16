@@ -100,3 +100,7 @@ The client prints a short explanation and, for a single question, structured evi
 Each estimate includes its source and method, with observed activity and P20–P80 ranges where available. Group statistics cannot establish a cause, a personal decision date or an approval probability. See the [forecasting methodology](https://www.jpvisapredict.com/methodology).
 
 [Follow a request](docs/architecture.md) · [Reproduce the benchmark](docs/benchmark.md) · [Contribute](CONTRIBUTING.md)
+
+## Licence
+
+The code and documentation in this repository use the [MIT licence](LICENSE). Japan Visa Predictions runs the forecasting engine separately. This licence does not cover the private service, its source code or its data.
