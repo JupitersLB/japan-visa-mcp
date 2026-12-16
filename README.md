@@ -1,21 +1,106 @@
 # Japan Visa MCP
 
-> I applied for permanent residence in Tokyo in February. Has the estimate changed since last month?
+**Did the estimated completion month change, or did another month just pass?**
 
-If I told you in August that you could expect to hear back in November, then told you the same thing in September, your estimated wait would be a month shorter. The forecast wouldn’t have moved at all.
+This [Model Context Protocol](https://modelcontextprotocol.io/) server compares one applicant group across two consecutive reports from [Japan Visa Predictions](https://www.jpvisapredict.com/). It provides one read-only tool, `compare_completion_month`. The default mode uses labelled synthetic examples. Live access is opt-in.
 
-That distinction is where I’m starting with Japan Visa MCP.
+## Try it
 
-I built [Japan Visa Predictions](https://www.jpvisapredict.com/) to estimate processing times from Japan’s published immigration statistics. This project will let you query those estimates from an assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io/).
+Use Node.js 24 LTS (24.24.0 or later in the 24.x line) and pnpm 10.34.10. With nvm, run `nvm install` here to select the version in [.nvmrc](.nvmrc). Node runs the TypeScript files directly. Corepack selects the pnpm version pinned in `package.json`.
 
-## The first question
+Run these commands from the repository root. Once installed, the demo, tests and benchmark work offline without an account, API key or model.
 
-For a given immigration bureau, application type and submission month, the server will compare estimates from two successive monthly releases. It will show which figures changed, how far the estimated completion date moved and when there isn’t enough information to make a fair comparison.
+```sh
+corepack enable pnpm
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm run typecheck
+pnpm test
+pnpm run demo
+```
 
-The estimates describe groups of applications. The server has no access to individual case records.
+The example client starts the server, discovers the tool over stdio and asks nine questions. To see the structured evidence for one question, pass a JSON object.
 
-## Development
+```sh
+pnpm run demo '{"bureau":"Tokyo","category":"permanent-residence","submitted":"2025-02","report":"2025-09"}'
+```
 
-This repository starts with the design. I’ll publish the implementation, architecture diagrams and reproducible benchmarks here as I go. There’s no package to install yet.
+> **Synthetic answer.** The Tokyo permanent residence group submitted in February 2025. Both the August and September reports estimate completion in **November 2025**. The remaining wait fell from three months to two. The completion estimate stayed the same.
 
-In the meantime, you can [try the forecasting tool](https://www.jpvisapredict.com/) or [read how the estimates are calculated](https://www.jpvisapredict.com/methodology).
+Try changing the dates. These synthetic examples use mid-month timing and `auto` unless specified.
+
+| Submitted | Report | Expected result |
+| --- | --- | --- |
+| 2025-02 | 2025-08 | October → November 2025, one month later |
+| 2025-02 | 2025-09 | November 2025 in both reports, one month less to wait |
+| 2025-05 | 2025-10 | December → November 2025, one month earlier |
+| 2025-02 | 2025-07 | Previous report missing |
+| 2025-02 | 2026-01 | Published model versions differ, so both estimates are reconstructed |
+| 2025-02 | 2026-01 with `published` | No compatible published pair |
+
+## Ask a live question
+
+```sh
+pnpm run live '{"bureau":"Tokyo","category":"permanent-residence","submitted":"2026-02"}'
+```
+
+An accepted live question sends one credential-free HTTPS GET to `www.jpvisapredict.com/api/predictions/compare`. The URL contains the bureau, category, submission month and basis, plus timing and report month if you specify them. The service can log those details. A rare combination may help someone recognise an applicant from information shared elsewhere. The server sends no chat transcript. **Keep names, application numbers and other personal details out of requests.** A failed request never switches to the demo.
+
+Each live server process permits two concurrent requests and 12 starts per rolling minute. If `busy` or `rate_limited` is returned, wait before trying again. See [security and privacy](SECURITY.md) for how to report a concern privately.
+
+To ask what was actually published, require archived snapshots for both months.
+
+```sh
+pnpm run live '{"bureau":"Tokyo","category":"permanent-residence","submitted":"2025-10","basis":"published"}'
+```
+
+**Verification status.** The live client has been checked against reconstructed estimates and missing publication history. Successful comparisons of two published snapshots have been tested with synthetic data. Verification with two consecutive eligible live releases is pending.
+
+## Connect an MCP client
+
+You can also [build and run a local npm package](docs/distribution.md). It includes a compiled executable and the offline examples. There is no public npm release yet.
+
+For clients using an `mcpServers` configuration, substitute the absolute path to your checkout. This configuration runs offline.
+
+```json
+{
+  "mcpServers": {
+    "japan-visa": {
+      "command": "node",
+      "args": ["/absolute/path/to/japan-visa-mcp/src/server.ts"]
+    }
+  }
+}
+```
+
+Append `"--live"` to the `args` array to enable live access. Check the Node.js version your MCP client uses. If its PATH differs from your terminal, replace `node` with the absolute path printed by `node -p "process.execPath"` under the supported runtime. The server waits for MCP messages on standard input. Use `pnpm run demo` or `pnpm run live` for terminal questions.
+
+## Choose a group and reports
+
+| Input | Meaning |
+| --- | --- |
+| `bureau` | Required reporting office, such as `Tokyo` or `Osaka`. See [supported groups](docs/architecture.md#supported-groups). |
+| `category` | Required application category, such as `permanent-residence`, `extension` or `status-change`. |
+| `submitted` | Submission month in `YYYY-MM`. Omit it if the year is unclear and the tool will ask. |
+| `timing` | `early`, `mid` (default) or `late`. |
+| `report` | Later reporting month in `YYYY-MM`. Defaults to the latest eligible report. |
+| `basis` | `auto` (default), `published` or `reconstructed`. |
+
+`auto` prefers compatible published snapshots. When an archive is missing or model versions differ, the service can reconstruct **both** estimates from a single data revision. The result gives the fallback reason. A reconstruction can reflect later corrections and cannot establish what was originally published. The tool never mixes bases.
+
+## Read the result
+
+The client prints a short explanation and, for a single question, structured evidence. Malformed or oversized arguments can be rejected by the SDK before the tool runs. Check `outcome.status` first.
+
+| Status | Interpretation |
+| --- | --- |
+| `compared` | `changeMonths` is positive for later, negative for earlier and zero for unchanged. Check each report’s remaining wait separately. |
+| `unavailable` | `reason` explains why movement was withheld. Missing history, a cleared queue and a failed request have distinct reasons. |
+| `clarification` | Ask for the submission year and month before trying again. |
+
+Each estimate includes its source and method, with observed activity and P20–P80 ranges where available. Group statistics cannot establish a cause, a personal decision date or an approval probability. See the [forecasting methodology](https://www.jpvisapredict.com/methodology).
+
+[Follow a request](docs/architecture.md) · [Reproduce the benchmark](docs/benchmark.md) · [Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
+
+## Licence
+
+The code and documentation in this repository use the [MIT licence](LICENSE). Japan Visa Predictions runs the forecasting engine separately. This licence does not cover the private service, its source code or its data.

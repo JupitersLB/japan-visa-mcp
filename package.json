@@ -1,0 +1,69 @@
+{
+  "name": "japan-visa-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compare monthly Japan visa completion estimates for an applicant group. Synthetic by default.",
+  "mcpName": "io.github.JupitersLB/japan-visa-mcp",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JupitersLB/japan-visa-mcp.git"
+  },
+  "homepage": "https://github.com/JupitersLB/japan-visa-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/JupitersLB/japan-visa-mcp/issues"
+  },
+  "engines": {
+    "node": ">=24.24.0 <25"
+  },
+  "bin": {
+    "japan-visa-mcp": "dist/server.js"
+  },
+  "files": [
+    "dist/comparison/calendar.js",
+    "dist/comparison/compare.js",
+    "dist/comparison/fields.js",
+    "dist/comparison/question.js",
+    "dist/comparison/result.js",
+    "dist/demo/fixtures.js",
+    "dist/demo/transport.js",
+    "dist/mcp/describe.js",
+    "dist/mcp/protocol.js",
+    "dist/mcp/tool.js",
+    "dist/predictions/client.js",
+    "dist/predictions/evidence.js",
+    "dist/predictions/limits.js",
+    "dist/predictions/live.js",
+    "dist/predictions/provider.js",
+    "dist/predictions/response.js",
+    "dist/server.js"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/e2e/*.test.ts\" \"test/integration/*.test.ts\"",
+    "test:e2e": "node --test \"test/e2e/*.test.ts\"",
+    "test:integration": "node --test \"test/integration/*.test.ts\"",
+    "check:quick": "git diff --check HEAD && pnpm run typecheck && pnpm test",
+    "check": "pnpm run check:quick && pnpm run benchmark",
+    "check:release": "pnpm run check && pnpm run demo && pnpm run test:package && pnpm run check:registry",
+    "demo": "node examples/compare.ts demo",
+    "live": "node examples/compare.ts live",
+    "start": "node src/server.ts",
+    "benchmark": "node benchmark/run.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "package": "node scripts/package.ts",
+    "test:package": "pnpm run package && node --test test/e2e/installed/cli.test.ts",
+    "check:registry": "node scripts/check-registry.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "packageManager": "pnpm@10.34.10+sha512.d3f54fd81d194586d220d5aeb3989e627aa3cd0ad8a26162bae2a4a6e0a4178d5e99056d8d33f63034b0633da942c7f59f843baba3716a9837a826c9aaa01e4a",
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
+  }
+}
