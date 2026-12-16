@@ -1,6 +1,6 @@
 {
   "name": "japan-visa-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Compare monthly Japan visa completion estimates for an applicant group. Synthetic by default.",
   "mcpName": "io.github.JupitersLB/japan-visa-mcp",

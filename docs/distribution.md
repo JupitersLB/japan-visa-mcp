@@ -2,7 +2,7 @@
 
 Compare the estimated completion month for a group of Japan visa applicants across two monthly reports from [Japan Visa Predictions](https://www.jpvisapredict.com/). The local MCP server exposes one read-only tool, `compare_completion_month`. It cannot check an individual application or predict approval.
 
-[Source for 0.1.1](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.1) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/latest) · [Tool reference](https://github.com/JupitersLB/japan-visa-mcp#choose-a-group-and-reports)
+[Source for 0.1.2](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.2) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/latest) · [Tool reference](https://github.com/JupitersLB/japan-visa-mcp#choose-a-group-and-reports)
 
 ## Connect your client
 
@@ -13,7 +13,7 @@ Use **Node.js 24 LTS** (24.24.0 or newer within 24.x) and **pnpm** (tested with 
   "mcpServers": {
     "japan-visa": {
       "command": "pnpm",
-      "args": ["dlx", "japan-visa-mcp@0.1.1"]
+      "args": ["dlx", "japan-visa-mcp@0.1.2"]
     }
   }
 }
@@ -35,14 +35,14 @@ The default `auto` basis prefers compatible published estimates. If the archive 
 
 ## Inspect or build the package
 
-Check out [v0.1.1](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.1) to build this version. The repository contains the example client and [build instructions](https://github.com/JupitersLB/japan-visa-mcp/blob/master/CONTRIBUTING.md). Run these commands from the repository root.
+Check out [v0.1.2](https://github.com/JupitersLB/japan-visa-mcp/tree/v0.1.2) to build this version. The repository contains the example client and [build instructions](https://github.com/JupitersLB/japan-visa-mcp/blob/master/CONTRIBUTING.md). Run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run package
 ```
 
-To test that build, replace `japan-visa-mcp@0.1.1` in the client configuration with the absolute path to `artifacts/japan-visa-mcp-0.1.1.tgz`.
+To test that build, replace `japan-visa-mcp@0.1.2` in the client configuration with the absolute path to `artifacts/japan-visa-mcp-0.1.2.tgz`.
 
 [Security and privacy](https://github.com/JupitersLB/japan-visa-mcp/blob/master/SECURITY.md) · [MIT licence](https://github.com/JupitersLB/japan-visa-mcp/blob/master/LICENSE)
 

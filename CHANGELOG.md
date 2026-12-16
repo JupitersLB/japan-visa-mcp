@@ -1,8 +1,16 @@
 # Changelog
 
-## 0.1.1
+## 0.1.2
 
-- Both READMEs now show how to start the published package with pnpm. The [npm guide](docs/distribution.md) links to the source tag for this version.
+- Pass an explicit local path to npm so the release job stages the verified archive with signed provenance.
+- Rehearse the staging step offline in CI and check the version and integrity reported by npm.
+- Update the pnpm examples and source links for 0.1.2. The comparison tool is unchanged.
+
+## 0.1.1 (tag only)
+
+The build passed, but npm interpreted the archive path as a GitHub repository. Staging stopped before publication. The original tag remains available for inspection.
+
+- Both READMEs now show how to start the published package with pnpm. The package guide links to the source tag.
 - The [release workflow](.github/workflows/release.yml) requests signed npm provenance for the tested archive. See [how to verify a release](docs/delivery.md#verify-the-published-package).
 - The comparison tool, synthetic examples and live API behaviour are unchanged.
 

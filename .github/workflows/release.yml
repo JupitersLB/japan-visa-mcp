@@ -42,14 +42,16 @@ jobs:
           path: incoming
           digest-mismatch: error
       - name: Verify the exact bytes and request staging only
+        id: stage_archive
         shell: bash
         env:
           EXPECTED_SHA256: ${{ needs.checks.outputs.sha256 }}
         run: |
-          file="incoming/japan-visa-mcp-${GITHUB_REF_NAME#v}.tgz"
+          # npm treats an unqualified owner/name path as a GitHub repository.
+          file="./incoming/japan-visa-mcp-${GITHUB_REF_NAME#v}.tgz"
           if [[ ! -f "$file" || -L "$file" || ! "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             echo "Expected a regular archive and a SHA-256 digest" >&2
             exit 1
           fi
-          echo "$EXPECTED_SHA256  $file" | sha256sum --check --strict
+          echo "$EXPECTED_SHA256  $file" | sha256sum --check --strict >&2
           npm stage publish "$file" --provenance --access public --ignore-scripts --registry=https://registry.npmjs.org

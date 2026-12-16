@@ -17,7 +17,7 @@ Use **Node.js 24.24.0 or later in the 24.x line** and **pnpm** (tested with 10.3
   "mcpServers": {
     "japan-visa": {
       "command": "pnpm",
-      "args": ["dlx", "japan-visa-mcp@0.1.1"]
+      "args": ["dlx", "japan-visa-mcp@0.1.2"]
     }
   }
 }
@@ -45,7 +45,7 @@ Try changing the later report to **August 2025**. The estimate moves from Octobe
 Replace the `args` array with the following and restart the server to enable live reports.
 
 ```json
-["dlx", "japan-visa-mcp@0.1.1", "--live"]
+["dlx", "japan-visa-mcp@0.1.2", "--live"]
 ```
 
 Each accepted live question sends one HTTPS GET to `www.jpvisapredict.com/api/predictions/compare`. The URL contains the bureau, category, submission month and basis, plus any explicit timing and report month. The server sends no credentials or chat transcript.
