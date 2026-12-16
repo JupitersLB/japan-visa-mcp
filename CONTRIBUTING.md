@@ -35,6 +35,8 @@ A push to a branch with an open PR can have two runs. The push tests the branch 
 
 Add a `*.test.ts` file under [test/e2e](test/e2e) for behaviour a user can see or [test/integration](test/integration) for interactions between components. Cover ordinary helpers through those paths. Reserve isolated unit tests for exceptionally complex logic that is hard to exercise through either boundary.
 
+Registry integration tests use a disposable Git repository and synthetic npm and Registry responses. CI also runs `bash test/ci/registry.sh` with Bash, jq and yq v4. It exercises the publishing step offline with a recording stand-in, including failed logins, lost responses and conflicting records. See the [release guide](docs/delivery.md#check-or-recover-a-listing) for read-only live verification.
+
 Run one file with `node --test test/integration/reporting.test.ts`. Use `pnpm run demo` to read the explanations a client receives.
 
 ## Check the npm distribution
