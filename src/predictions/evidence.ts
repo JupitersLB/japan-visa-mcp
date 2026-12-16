@@ -1,7 +1,7 @@
-import type { ApiGroup, ApiResponse, ApiSide } from './api-response.ts'
-import type { Question } from './question.ts'
-import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween } from './calendar.ts'
-import { limitsFor } from './fields.ts'
+import { afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween } from '../comparison/calendar.ts'
+import { limitsFor } from '../comparison/fields.ts'
+import type { Question } from '../comparison/question.ts'
+import type { ApiGroup, ApiResponse, ApiSide } from './response.ts'
 
 export interface Expected extends Omit<Question, 'group'> {
   group: ApiGroup
@@ -11,14 +11,14 @@ export interface Expected extends Omit<Question, 'group'> {
 type Unavailable = Extract<ApiResponse, { status: 'unavailable' }>
 
 // All values here have passed the API schema. Check what each field means in context.
-function sameGroup(actual: ApiGroup, expected: ApiGroup) {
+const sameGroup = (actual: ApiGroup, expected: ApiGroup) => {
   return actual.location === expected.location &&
     actual.application_type === expected.application_type &&
     actual.submitted_from === expected.submitted_from &&
     actual.submission_timing === expected.submission_timing
 }
 
-function validProvenance(provenance: ApiSide['provenance'], report: string, comparison: ApiResponse) {
+const validProvenance = (provenance: ApiSide['provenance'], report: string, comparison: ApiResponse) => {
   if (provenance.source !== comparison.resolved_basis) return false
   const { source, generated_at, published_at, release_revision, release_kind, release_id, supersedes } = provenance
   if (source === 'reconstructed') {
@@ -31,14 +31,14 @@ function validProvenance(provenance: ApiSide['provenance'], report: string, comp
   return release_kind !== 'monthly' && supersedes !== null && supersedes !== release_id
 }
 
-function availableBy({ provenance }: ApiSide, now: number) {
+const availableBy = ({ provenance }: ApiSide, now: number) => {
   // Compare with the receiving clock at its millisecond precision. Generation
   // cannot follow publication, which validProvenance checks at full API precision.
   const { generated_at, published_at } = provenance
   return Date.parse(generated_at) <= now && (published_at === null || Date.parse(published_at) <= now)
 }
 
-function validForecast(side: ApiSide, report: string, comparison: ApiResponse) {
+const validForecast = (side: ApiSide, report: string, comparison: ApiResponse) => {
   if (side.reporting_month !== report || side.group.submitted_from > report) return false
   if (!sameGroup(side.group, comparison.group) || !validProvenance(side.provenance, report, comparison)) {
     return false
@@ -56,7 +56,7 @@ function validForecast(side: ApiSide, report: string, comparison: ApiResponse) {
   return side.remaining_months === Math.max(0, wait) && side.status === (wait <= 0 ? 'cleared' : 'projected')
 }
 
-function compatiblePair(previous: ApiSide, current: ApiSide) {
+const compatiblePair = (previous: ApiSide, current: ApiSide) => {
   const before = previous.provenance
   const after = current.provenance
   if (before.model_version !== after.model_version || before.model_signature !== after.model_signature) {
@@ -70,7 +70,7 @@ function compatiblePair(previous: ApiSide, current: ApiSide) {
     compareInstants(before.generated_at, after.generated_at) === 0
 }
 
-function validBasis(body: ApiResponse) {
+const validBasis = (body: ApiResponse) => {
   const { requested_basis: requested, resolved_basis: selected, fallback_reason: reason, limitations } = body
   if (selected !== null && requested !== 'auto' && requested !== selected) return false
   const needsReason = requested === 'auto' && selected === 'reconstructed'
@@ -80,7 +80,7 @@ function validBasis(body: ApiResponse) {
   return limitations.length === expected.length && expected.every(value => limitations.includes(value))
 }
 
-function unavailableWithoutSides(body: Unavailable, input: Expected) {
+const unavailableWithoutSides = (body: Unavailable, input: Expected) => {
   const { previous_reporting_month: prior, current_reporting_month: report, reason } = body
   const affected = body.reason_params.reporting_month
   if (body.previous !== null || body.current !== null) return false
@@ -106,7 +106,7 @@ function unavailableWithoutSides(body: Unavailable, input: Expected) {
   }
 }
 
-function validOutcome(body: ApiResponse) {
+const validOutcome = (body: ApiResponse) => {
   const { previous, current } = body
   if (!previous || !current) return false
   const unavailable = [previous, current].find(side => side.status !== 'projected')
@@ -120,7 +120,7 @@ function validOutcome(body: ApiResponse) {
   return body.change_months === change && body.direction === directionOf(change)
 }
 
-export function matchesRequest(body: ApiResponse, input: Expected, now: number) {
+export const matchesRequest = (body: ApiResponse, input: Expected, now: number) => {
   const { previous_reporting_month: prior, current_reporting_month: report } = body
   if (!sameGroup(body.group, input.group) || body.requested_basis !== input.requestedBasis ||
       body.timing_defaulted !== input.timingDefaulted) return false

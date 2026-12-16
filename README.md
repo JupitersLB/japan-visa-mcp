@@ -6,18 +6,9 @@ This [Model Context Protocol](https://modelcontextprotocol.io/) server compares 
 
 ## Try it
 
-Clone the repository. The default branch, `master`, tracks milestones.
-
-```sh
-git clone https://github.com/JupitersLB/japan-visa-mcp.git
-cd japan-visa-mcp
-```
-
-**Development preview** — If your checkout contains only the project introduction, run `git switch setup-mcp` before continuing. You can also use that branch to try changes between milestones.
-
 Use Node.js 24 LTS (24.24.0 or later in the 24.x line) and pnpm 10.34.10. With nvm, run `nvm install` here to select the version in [.nvmrc](.nvmrc). Node runs the TypeScript files directly. Corepack selects the pnpm version pinned in `package.json`.
 
-After installation the tests, benchmark and demo run offline. They need no account, API key or model.
+Run these commands from the repository root. Once installed, the demo, tests and benchmark work offline without an account, API key or model.
 
 ```sh
 corepack enable pnpm

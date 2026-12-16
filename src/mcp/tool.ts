@@ -1,12 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server'
-import { compare } from './comparison.ts'
+import { compare, type Provider } from '../comparison/compare.ts'
+import { bureaus, categories, inputSchema } from '../comparison/question.ts'
+import { outputSchema } from '../comparison/result.ts'
 import { describe } from './describe.ts'
-import type { Provider } from './provider.ts'
 import { serverName, toolName, version } from './protocol.ts'
-import { bureaus, categories, inputSchema } from './question.ts'
-import { outputSchema } from './result.ts'
 
-export function createServer(provider: Provider) {
+export const createServer = (provider: Provider) => {
   const { live } = provider
   const server = new McpServer({ name: serverName, version }, {
     maxToolInputElements: Object.keys(inputSchema.shape).length,

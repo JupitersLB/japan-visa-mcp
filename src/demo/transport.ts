@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import type { ApiGroup, ApiResponse, ApiSide } from './api-response.ts'
-import { previousMonth } from './calendar.ts'
-import { fixtureEndpoint } from './endpoint.ts'
-import { defaultTiming, limitsFor } from './fields.ts'
+import { previousMonth } from '../comparison/calendar.ts'
+import { defaultTiming, limitsFor } from '../comparison/fields.ts'
+import { fixtureEndpoint } from '../predictions/client.ts'
+import type { ApiGroup, ApiResponse, ApiSide } from '../predictions/response.ts'
 import {
   type Forecast, type Pair, cleared, latestReport, observedByReport, otherPublishedBySubmission,
   publishedByReport, reconstructedByReport,
@@ -12,11 +12,9 @@ type Source = NonNullable<ApiResponse['resolved_basis']>
 type Problem = Extract<ApiResponse, { status: 'unavailable' }>['reason']
 type Fields = Partial<Omit<Forecast, 'report'>> & { reason?: ApiSide['reason'] }
 
-function digest(label: string) {
-  return createHash('sha256').update('offline example ' + label).digest('hex')
-}
+const digest = (label: string) => createHash('sha256').update('offline example ' + label).digest('hex')
 
-function forecast(group: ApiGroup, source: Source, fields: Fields & { report: string }): ApiSide {
+const encodeForecast = (group: ApiGroup, source: Source, fields: Fields & { report: string }): ApiSide => {
   const { report, median = null, wait = null, low = null, high = null, reason = null } = fields
   const observed = observedByReport[report]
   const replay = source === 'reconstructed'
@@ -45,14 +43,15 @@ function forecast(group: ApiGroup, source: Source, fields: Fields & { report: st
   }
 }
 
-function evidence(
+const evidence = (
   resolved_basis: Source | null = null, fallback_reason: ApiResponse['fallback_reason'] = null,
   previous: ApiSide | null = null, current: ApiSide | null = null,
-) {
+) => {
   return { resolved_basis, fallback_reason, previous, current, limitations: limitsFor(resolved_basis) }
 }
 
-export async function syntheticResponse(request: Request) {
+// Serve the example reports in memory using the same JSON contract as the website.
+export const syntheticResponse = (request: Request): Response => {
   const { origin, pathname, searchParams: query } = new URL(request.url)
   if (request.method !== 'GET' || origin + pathname !== fixtureEndpoint) return new Response(null, { status: 404 })
 
@@ -73,25 +72,27 @@ export async function syntheticResponse(request: Request) {
     previous_reporting_month: prior, current_reporting_month: report,
   }
 
-  function unavailable(reason: Problem, reporting_month = report, sides = evidence()) {
+  const unavailable = (reason: Problem, reporting_month = report, sides = evidence()) => {
     return Response.json({
       ...common, ...sides, status: 'unavailable', reason, reason_params: { reporting_month },
     })
   }
 
-  function pair(
+  const pair = (
     { before, after, changeMonths, direction }: Pair, source: Source,
     fallbackReason: ApiResponse['fallback_reason'] = null,
-  ) {
-    const sides = evidence(source, fallbackReason, forecast(group, source, before), forecast(group, source, after))
+  ) => {
+    const sides = evidence(
+      source, fallbackReason, encodeForecast(group, source, before), encodeForecast(group, source, after),
+    )
     return Response.json({ ...common, ...sides, status: 'compared', change_months: changeMonths, direction })
   }
 
-  function unavailablePair(reason: 'already_cleared' | 'incomplete_evidence') {
+  const unavailablePair = (reason: 'already_cleared' | 'incomplete_evidence') => {
     const fields = reason === 'already_cleared' ? cleared : { reason }
     const source = basis === 'reconstructed' ? 'reconstructed' : 'published'
-    const before = forecast(group, source, { report: prior, ...fields })
-    const after = forecast(group, source, { report, ...fields })
+    const before = encodeForecast(group, source, { report: prior, ...fields })
+    const after = encodeForecast(group, source, { report, ...fields })
     return unavailable(reason, prior, evidence(source, null, before, after))
   }
 

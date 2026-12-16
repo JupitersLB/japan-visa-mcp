@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare } from '../src/comparison.ts'
-import { describe } from '../src/describe.ts'
-import { createProvider } from '../src/endpoint.ts'
-import type { ToolResult } from '../src/result.ts'
-import { syntheticResponse } from '../src/synthetic-api.ts'
+import { compare } from '../src/comparison/compare.ts'
+import type { ToolResult } from '../src/comparison/result.ts'
+import { syntheticResponse } from '../src/demo/transport.ts'
+import { describe } from '../src/mcp/describe.ts'
+import { createProvider } from '../src/predictions/provider.ts'
 
 const question = {
   bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', report: '2025-09',
 }
 
-function expectUnavailable({ outcome }: ToolResult, reason: string) {
+const expectUnavailable = ({ outcome }: ToolResult, reason: string) => {
   assert.equal(outcome.status, 'unavailable')
   assert.equal(outcome.reason, reason)
   assert.ok(!('changeMonths' in outcome))
@@ -54,7 +54,7 @@ test('live slots stay occupied through response decoding', async () => {
     live: true,
     send: () => ({
       status: 200,
-      json() {
+      json: () => {
         reads++
         return body
       },
@@ -76,7 +76,7 @@ test('the rolling minute counts failed starts, excludes local rejections and exp
   const provider = createProvider({
     live: true,
     elapsed: () => elapsed,
-    send() {
+    send: () => {
       starts.push(elapsed)
       throw new Error('transport unavailable')
     },

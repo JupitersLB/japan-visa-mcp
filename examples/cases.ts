@@ -18,9 +18,9 @@ export interface Estimate {
 
 type Fields = Partial<typeof request> & { basis?: 'published' | 'reconstructed' | 'auto' }
 
-function example(name: string, fields: Fields, expected: Estimate | { reason: string }) {
-  return { name, input: { ...request, ...fields }, expected }
-}
+const example = (name: string, fields: Fields, expected: Estimate | { reason: string }) => ({
+  name, input: { ...request, ...fields }, expected,
+})
 
 export const cases = [
   example('later', { report: '2025-08' }, { change: 1, waits: [3, 3], months: ['2025-10', '2025-11'] }),

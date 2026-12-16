@@ -1,4 +1,4 @@
-import { ask, serverTransport, withClient } from '../src/client.ts'
+import { ask, serverTransport, withClient } from '../src/mcp/client.ts'
 import { cases } from './cases.ts'
 
 const demoCases = new Set([
@@ -6,7 +6,7 @@ const demoCases = new Set([
   'cleared', 'no prior', 'different methods', 'missing year',
 ])
 
-function questions(mode: string, args: string[]): Record<string, unknown>[] | null {
+const questions = (mode: string, args: string[]): Record<string, unknown>[] | null => {
   if (mode === 'demo' && args.length === 0) {
     return cases.filter(({ name }) => demoCases.has(name)).map(({ input }) => input)
   }

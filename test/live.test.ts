@@ -1,22 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apiResponse, type ApiResponse } from '../src/api-response.ts'
-import { ask, serverTransport, withClient } from '../src/client.ts'
-import { compare } from '../src/comparison.ts'
-import { describe } from '../src/describe.ts'
-import { createProvider, type Send } from '../src/endpoint.ts'
-import { fetchLive } from '../src/live.ts'
-import { syntheticResponse } from '../src/synthetic-api.ts'
+import { compare } from '../src/comparison/compare.ts'
+import { syntheticResponse } from '../src/demo/transport.ts'
+import { ask, serverTransport, withClient } from '../src/mcp/client.ts'
+import { describe } from '../src/mcp/describe.ts'
+import type { Send } from '../src/predictions/client.ts'
+import { fetchLive } from '../src/predictions/live.ts'
+import { createProvider } from '../src/predictions/provider.ts'
+import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
 
 const endpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02' }
 
-function compareLive(input: unknown, send: Send, now?: () => number) {
+const compareLive = (input: unknown, send: Send, now?: () => number) => {
   return compare(input, createProvider({ live: true, send, now }))
 }
 
 // A controlled substitute for the HTTPS response. No network traffic in the suite.
-async function fixture(url: URL) {
+const fixture = async (url: URL) => {
   return syntheticResponse(new Request('https://synthetic.invalid/predictions/compare' + url.search))
 }
 
@@ -149,7 +150,7 @@ test('malformed, oversized, redirected, failed or timed out live calls fail clos
     [() => new Response('private details', { status: 429 }), 'provider_error'],
     [() => { throw new DOMException('private details', 'TimeoutError') }, 'provider_error'],
     [() => new Response(new ReadableStream({
-      start(controller) {
+      start: (controller) => {
         controller.enqueue(new Uint8Array(65536))
         controller.enqueue(new Uint8Array(1))
         controller.close()

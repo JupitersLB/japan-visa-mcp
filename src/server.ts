@@ -1,21 +1,22 @@
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import { createProvider } from './endpoint.ts'
-import { fetchLive } from './live.ts'
-import { syntheticResponse } from './synthetic-api.ts'
-import { createServer } from './tool.ts'
+import { createServer } from './mcp/tool.ts'
+import { createProvider } from './predictions/provider.ts'
 
 const args = process.argv.slice(2)
 if (args.length > 1 || (args.length === 1 && args[0] !== '--live')) {
   console.error('Usage: node src/server.ts [--live]')
   process.exit(1)
 }
+
+// Load just the selected transport. A live server never loads the invented reports.
 const provider = args[0] === '--live'
-  ? createProvider({ live: true, send: fetchLive })
-  : createProvider({ send: syntheticResponse })
+  ? createProvider({ live: true, send: (await import('./predictions/live.ts')).fetchLive })
+  : createProvider({ send: (await import('./demo/transport.ts')).syntheticResponse })
+
 // The SDK pauses a closed transport's input. This process owns its pipe and
 // must also release it if the read buffer overflows before the client sends EOF.
 class ProcessTransport extends StdioServerTransport {
-  async close() {
+  override async close() {
     await super.close()
     process.stdin.destroy()
   }

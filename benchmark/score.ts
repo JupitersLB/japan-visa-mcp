@@ -17,7 +17,7 @@ interface Claim {
 type Case = { name: string, expected: Estimate | { reason: string }, outcome: Claim }
 
 // The expected values are independent of the calendar and evidence code under test.
-function matchesEstimate(expected: Estimate, outcome: Claim) {
+const matchesEstimate = (expected: Estimate, outcome: Claim) => {
   const direction = expected.change === 0 ? 'unchanged' : expected.change > 0 ? 'later' : 'earlier'
   return outcome.status === 'compared' &&
     outcome.changeMonths === expected.change &&
@@ -30,7 +30,7 @@ function matchesEstimate(expected: Estimate, outcome: Claim) {
     outcome.currentRemainingMonths === expected.waits[1]
 }
 
-export function score(rows: Case[]) {
+export const score = (rows: Case[]) => {
   const failures: string[] = []
   const totals = {
     correctMovements: 0, correctUnchanged: 0, justifiedAbstentions: 0,

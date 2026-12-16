@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apiResponse } from '../src/api-response.ts'
-import { compare } from '../src/comparison.ts'
-import { createProvider, type Send } from '../src/endpoint.ts'
-import type { Provider } from '../src/provider.ts'
-import type { Question } from '../src/question.ts'
-import { outputSchema } from '../src/result.ts'
-import { syntheticResponse } from '../src/synthetic-api.ts'
+import { compare, type Provider } from '../src/comparison/compare.ts'
+import type { Question } from '../src/comparison/question.ts'
+import { localOutcome, outputSchema } from '../src/comparison/result.ts'
+import { syntheticResponse } from '../src/demo/transport.ts'
+import type { Send } from '../src/predictions/client.ts'
+import { createProvider } from '../src/predictions/provider.ts'
+import { apiResponse } from '../src/predictions/response.ts'
 
-function simulate(input: unknown, send: Send = syntheticResponse) {
-  return compare(input, createProvider({ send }))
-}
+const simulate = (input: unknown, send: Send = syntheticResponse) => compare(input, createProvider({ send }))
 
 const query = {
   bureau: 'Tokyo',
@@ -133,9 +131,9 @@ test('the provider receives only canonical fields and cannot be selected by the 
   const reads: Question[] = []
   const provider: Provider = {
     live: true,
-    async read(question) {
+    read: async (question) => {
       reads.push(question)
-      return { error: 'provider_error' }
+      return localOutcome('provider_error', question)
     },
   }
   const input = { bureau: 'TOKYO', category: 'permanent_residence', submitted: '2025-02' }

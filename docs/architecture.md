@@ -24,32 +24,30 @@ flowchart TD
     I --> B
 ```
 
-The [server](../src/server.ts) selects its transport at startup. The caller cannot change it through the tool. The [client](../src/client.ts) discovers the tool and uses the SDK to validate structured answers against the advertised output schema.
+The [entry point](../src/server.ts) loads one transport at startup and connects the provider to the MCP tool. The caller cannot change it through the tool. The [client](../src/mcp/client.ts) discovers the tool and uses the SDK to validate structured answers against the advertised output schema.
 
-- The default [simulator](../src/synthetic-api.ts) returns invented reports in memory. It requires no credentials or network access.
-- With `--live`, the [transport](../src/live.ts) uses the website’s public HTTPS comparison route. It sends no credentials and rejects redirects. One request has a 15-second deadline and a 64 KiB decoded body limit. There are no retries or automatic switches to demo data.
-- The [adapter](../src/endpoint.ts) checks both kinds of response against the same schema and consistency rules. The upstream service owns all forecasting, publication and reconstruction. No prediction engine or copy of the source dataset ships here.
+- The [demo transport](../src/demo/transport.ts) turns [invented reports](../src/demo/fixtures.ts) into in-memory HTTP responses. This lets the credential-free demo exercise request construction, JSON validation, error handling and the real MCP protocol. A live process never loads the fixtures.
+- With `--live`, the [transport](../src/predictions/live.ts) uses the website’s public HTTPS comparison route. It sends no credentials and rejects redirects. One request has a 15-second deadline and a 64 KiB decoded body limit. There are no retries or automatic switches to demo data.
+- The [adapter](../src/predictions/client.ts) checks both kinds of response against the same schema and consistency rules. The upstream service owns all forecasting, publication and reconstruction. No prediction engine or copy of the source dataset ships here.
 
 ### Input and traffic limits
 
 The tool accepts at most six named fields. Bureau and category are limited to 32 characters each, submission to 16 (to allow month names for clarification), timing to eight and report to seven. Basis is an enumeration. The SDK caps its incoming stdio buffer at 128 KiB and closes the connection on overflow. The example CLI limits a JSON question to 4 KiB before parsing.
 
-The [live limiter](../src/live-limits.ts) uses elapsed time, independently of the calendar clock used for reports. Each provider shares one budget across groups and reporting months. A third overlapping call returns `busy`. Once twelve requests have started within a rolling minute, another start returns `rate_limited` until a slot expires. Both outcomes have status `unavailable` and omit movement. A failed request counts towards the minute limit and frees its active slot. Local validation failures consume no budget. The simulator has no live limits.
+The [live limiter](../src/predictions/limits.ts) uses elapsed time, independently of the calendar clock used for reports. Each provider shares one budget across groups and reporting months. A third overlapping call returns `busy`. Once twelve requests have started within a rolling minute, another start returns `rate_limited` until a slot expires. Both outcomes have status `unavailable` and omit movement. A failed request counts towards the minute limit and frees its active slot. Local validation failures consume no budget. The simulator has no live limits.
 
 These defaults suit interactive use. A fresh CLI invocation starts another server process. See [security and privacy](../SECURITY.md) for the scope of these controls.
 
 ### Where a change belongs
 
-| Responsibility | Code |
+| Directory | Responsibility |
 | --- | --- |
-| Register the tool, choose a provider and disclose network access | [server](../src/server.ts) and [tool](../src/tool.ts) |
-| Validate inputs and select canonical group names before a lookup | [question](../src/question.ts) and [shared fields](../src/fields.ts) |
-| Ask the selected provider once | [comparison](../src/comparison.ts), [provider interface](../src/provider.ts) and [endpoint](../src/endpoint.ts) |
-| Check the upstream JSON shape, then validate identity, provenance and arithmetic | [API response](../src/api-response.ts), [evidence](../src/evidence.ts) and [calendar](../src/calendar.ts) |
-| Present only validated fields to clients | [result](../src/result.ts) and [explanation](../src/describe.ts) |
-| Change synthetic facts or encode a simulated response | [fixtures](../src/fixtures.ts) and [simulator](../src/synthetic-api.ts) |
+| `src/mcp/` | [Register the tool](../src/mcp/tool.ts), [explain the result](../src/mcp/describe.ts) and [connect an SDK client](../src/mcp/client.ts). |
+| `src/comparison/` | [Normalise the question](../src/comparison/question.ts), define [shared fields](../src/comparison/fields.ts) and [calendar rules](../src/comparison/calendar.ts), and [ask the provider](../src/comparison/compare.ts) for a [typed outcome](../src/comparison/result.ts). |
+| `src/predictions/` | [Build the request](../src/predictions/client.ts), check the [response shape](../src/predictions/response.ts) and [evidence](../src/predictions/evidence.ts), then [map the reply to an outcome](../src/predictions/provider.ts). |
+| `src/demo/` | Keep [synthetic data](../src/demo/fixtures.ts) and its [HTTP response format](../src/demo/transport.ts) together. |
 
-The provider accepts a normalised question. Its transport takes a single request and returns a response. Tests can substitute the transport and clock without changing the tool, touching global time or calling the service. The SDK validates the final structure, while the explanation reads the same result.
+The comparison module owns the provider interface. It accepts a normalised question and returns an outcome. The predictions adapter handles the service’s snake_case fields. Neither the comparison rules nor the MCP tool depend on the service’s JSON format. Both transports pass through the same adapter.
 
 ## One request, two cutoffs
 

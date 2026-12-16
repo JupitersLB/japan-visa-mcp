@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseQuestion } from '../src/question.ts'
+import { parseQuestion } from '../src/comparison/question.ts'
 
 const live = { live: true }
 const group = { bureau: 'Chubu Airport', category: 'status-change', submitted: '2025-01' }

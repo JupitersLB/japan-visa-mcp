@@ -2,6 +2,13 @@
 
 Start with the [offline example](README.md#try-it). The project uses Node.js 24 LTS (24.24.0 or newer in the 24.x line), pnpm, TypeScript modules and the built-in Node test runner.
 
+To work on the development branch, clone it directly.
+
+```sh
+git clone --branch setup-mcp https://github.com/JupitersLB/japan-visa-mcp.git
+cd japan-visa-mcp
+```
+
 ## Check a change
 
 ```sh
@@ -42,14 +49,15 @@ Report a suspected security issue using the [private reporting instructions](SEC
 - Run `pnpm run typecheck` for strict checks across the server, clients, tests and benchmark. Infer types from the validation schemas. Check untrusted values at runtime before using them.
 - Follow [.editorconfig](.editorconfig). Use UTF-8, LF, two spaces, single quotes and no trailing semicolons. Aim for 120 characters or fewer per TypeScript line.
 - Use named exports. Group Node imports, packages and local modules in that order. Use camelCase in TypeScript and keep public API field names at the boundary that owns them.
+- Prefer named arrow functions assigned to `const`. Use method syntax for class overrides that call `super`.
 - Keep a function focused on one decision. Name units and dates precisely, such as `changeMonths`, `generatedAt` and `deadlineMs`. Document the reason for an unusual rule.
-- Pass the provider to the tool and the transport and clock to the provider. Keep calendar calculations and evidence checks deterministic. Only [the live transport](src/live.ts) makes network calls.
-- Share vocabulary and defaults in [fields.ts](src/fields.ts). Define the external JSON shapes independently for the [upstream API](src/api-response.ts) and [MCP client](src/result.ts). Map accepted fields explicitly. Never forward an unchecked response or error body.
+- Pass the provider to the tool and the transport and clock to the provider. Keep calendar calculations and evidence checks deterministic. Only [the live transport](src/predictions/live.ts) makes network calls.
+- Share vocabulary and defaults in [fields.ts](src/comparison/fields.ts). Define the external JSON shapes independently for the [upstream API](src/predictions/response.ts) and [MCP client](src/comparison/result.ts). Map accepted fields explicitly. Never forward an unchecked response or error body.
 - Keep stdout available for the MCP protocol in server processes. The example client owns terminal output.
 
 ## Changing behaviour
 
-1. Write down the expected answer for the affected group and reports. For a new example, add invented observations to [fixtures.ts](src/fixtures.ts) and calculate the expected result independently in [cases.ts](examples/cases.ts).
+1. Write down the expected answer for the affected group and reports. For a new example, add invented observations to [fixtures.ts](src/demo/fixtures.ts) and calculate the expected result independently in [cases.ts](examples/cases.ts).
 2. Cover the successful path and a case where the tool must withhold a comparison. For a contract change, exercise discovery, structured content and the readable answer through [the stdio client](test/stdio.test.ts).
 3. Keep live and synthetic sources distinct. Test that unsuitable input triggers zero requests, a supported question triggers one, and transport failures give a safe reason. Preserve the distinction between a missing publication and an estimate reconstructed later.
 4. Update [the request flow](docs/architecture.md) and runnable examples when their behaviour changes. For new measurements, record the revision, environment, sample sizes and limitations alongside the command.

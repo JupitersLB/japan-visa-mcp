@@ -2,7 +2,7 @@ import { z } from 'zod'
 import {
   basis, count, direction, evidenceProblem, fallbackReason, forecastStatus, modelVersion,
   limitations, month, observationScope, reasonCodes, releaseKind, resolvedBasis, timing,
-} from './fields.ts'
+} from '../comparison/fields.ts'
 
 // The upstream JSON contract uses snake_case. Only validated values leave the adapter.
 const timestamp = z.iso.datetime({ offset: true }).refine(value =>

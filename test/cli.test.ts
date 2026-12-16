@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-function run(script: string, ...args: string[]) {
+const run = (script: string, ...args: string[]) => {
   const file = fileURLToPath(new URL(script, import.meta.url))
   const result = spawnSync(process.execPath, [file, ...args], { encoding: 'utf8', timeout: 10_000 })
   assert.ifError(result.error)

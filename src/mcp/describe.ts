@@ -1,9 +1,9 @@
-import type { Outcome, ToolResult } from './result.ts'
-import { reasons } from './fields.ts'
+import { reasons } from '../comparison/fields.ts'
+import type { Outcome, ToolResult } from '../comparison/result.ts'
 
 type ReportOutcome = Exclude<Outcome, { status: 'clarification' }>
 
-function explainBasis(outcome: ReportOutcome) {
+const explainBasis = (outcome: ReportOutcome) => {
   if (!outcome.resolvedBasis) return ''
   if (outcome.resolvedBasis === 'published') {
     return outcome.current?.provenance.kind === 'synthetic'
@@ -16,7 +16,7 @@ function explainBasis(outcome: ReportOutcome) {
   return fallback + 'Both estimates are reconstructed and may reflect later data corrections. '
 }
 
-export function describe({ source, outcome }: ToolResult) {
+export const describe = ({ source, outcome }: ToolResult) => {
   const { message } = outcome
   if (outcome.status === 'clarification' || !outcome.group) return `${source}. Group estimates only. ${message}`
 

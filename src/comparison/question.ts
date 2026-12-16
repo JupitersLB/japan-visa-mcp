@@ -41,27 +41,25 @@ const monthNames = [
 ]
 const monthOnly = new Set([...monthNames, ...monthNames.map(name => name.slice(0, 3)), 'sept'])
 
-function needsYear(submitted?: string) {
+const needsYear = (submitted?: string) => {
   const value = submitted?.trim().toLowerCase()
   return !value || /^[0-9]{1,2}$/.test(value) || monthOnly.has(value.replace(/\.$/, ''))
 }
 
-export function serviceCode(label: string) {
-  return label.toLowerCase().replace(/[ -]/g, '_')
-}
+export const serviceCode = (label: string) => label.toLowerCase().replace(/[ -]/g, '_')
 
-function canonicalLabel(labels: readonly string[], input: string) {
+const canonicalLabel = (labels: readonly string[], input: string) => {
   const requested = serviceCode(input)
   return labels.find(label => serviceCode(label) === requested)
 }
 
-function validReport(report: string | undefined, submitted: string) {
+const validReport = (report: string | undefined, submitted: string) => {
   if (report === undefined) return true
   // The comparison needs a preceding month in the supported calendar.
   return month.safeParse(report).success && report !== '0001-01' && report >= submitted
 }
 
-export function parseQuestion(input: unknown, { live }: { live: boolean }): Question | InputError {
+export const parseQuestion = (input: unknown, { live }: { live: boolean }): Question | InputError => {
   const parsed = inputSchema.safeParse(input)
   if (!parsed.success) return { error: 'unsupported_input' }
   const { bureau, category, submitted, timing, report, basis = defaultBasis } = parsed.data

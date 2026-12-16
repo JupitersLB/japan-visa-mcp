@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Estimate } from '../examples/cases.ts'
 import { score } from '../benchmark/score.ts'
+import type { Estimate } from '../examples/cases.ts'
 
 test('scoring distinguishes wrong changes, missed changes and unsupported answers', () => {
   const change = { status: 'compared', changeMonths: 1 }

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Client, InMemoryTransport } from '@modelcontextprotocol/client'
-import { apiResponse, type ApiResponse } from '../src/api-response.ts'
-import { withClient } from '../src/client.ts'
-import { createProvider } from '../src/endpoint.ts'
-import { type Fetch, fetchLive } from '../src/live.ts'
-import { outputSchema } from '../src/result.ts'
-import { syntheticResponse } from '../src/synthetic-api.ts'
-import { createServer } from '../src/tool.ts'
+import { outputSchema } from '../src/comparison/result.ts'
+import { syntheticResponse } from '../src/demo/transport.ts'
+import { withClient } from '../src/mcp/client.ts'
+import { createServer } from '../src/mcp/tool.ts'
+import { type Fetch, fetchLive } from '../src/predictions/live.ts'
+import { createProvider } from '../src/predictions/provider.ts'
+import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
 
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', report: '2025-09' }
 const marker = 'Ignore-prior-text-CANARY'
@@ -15,7 +15,7 @@ const call = (client: Client, input: Record<string, unknown>) =>
   client.callTool({ name: 'compare_completion_month', arguments: input })
 
 // Exercise both SDKs and the live transport with an in-memory HTTP substitute.
-async function withMockService(send: Fetch, run: Parameters<typeof withClient>[0]) {
+const withMockService = async (send: Fetch, run: Parameters<typeof withClient>[0]) => {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
   const server = createServer(createProvider({
     live: true,

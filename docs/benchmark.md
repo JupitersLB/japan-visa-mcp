@@ -14,7 +14,7 @@ Use `pnpm run benchmark --samples` to include every latency sample. The first JS
 
 ## Reference run
 
-Measured at [05b9e21](https://github.com/JupitersLB/japan-visa-mcp/commit/05b9e217825abf8ce83d64e2dfed5b191d77b1c3) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio. All data came from the [synthetic provider](../src/synthetic-api.ts). To repeat this run using the same code, select `git switch --detach 05b9e21` in a fresh clone before `pnpm install --frozen-lockfile --ignore-scripts`.
+Measured at [05b9e21](https://github.com/JupitersLB/japan-visa-mcp/commit/05b9e217825abf8ce83d64e2dfed5b191d77b1c3) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio. All data came from the [synthetic provider](../src/demo/transport.ts). To repeat this run using the same code, select `git switch --detach 05b9e21` in a fresh clone before `pnpm install --frozen-lockfile --ignore-scripts`.
 
 | Comparison tool | Completed questions | p50 | p95 |
 | --- | ---: | ---: | ---: |

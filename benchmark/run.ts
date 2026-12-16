@@ -3,16 +3,16 @@ import { arch, cpus, platform, release } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import type { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { ask, withClient } from '../src/client.ts'
-import type { Outcome } from '../src/result.ts'
 import { cases } from '../examples/cases.ts'
+import type { Outcome } from '../src/comparison/result.ts'
+import { ask, withClient } from '../src/mcp/client.ts'
 import { score } from './score.ts'
 
 type Row = (typeof cases)[number] & { outcome: Outcome }
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
 
-async function checkCorpus() {
+const checkCorpus = async () => {
   const trace = new StdioClientTransport({
     command: process.execPath,
     args: [fileURLToPath(new URL('./trace-server.ts', import.meta.url))],
@@ -27,7 +27,7 @@ async function checkCorpus() {
   const rows: Row[] = []
   await withClient(async client => {
     const countingClient: Pick<Client, 'callTool'> = {
-      async callTool(params) {
+      callTool: async (params) => {
         calls++
         requestBytes += bytes(params)
         const result = await client.callTool(params)
@@ -52,14 +52,14 @@ async function checkCorpus() {
 }
 
 // Use the normal server for timings. Stop before assertions or session teardown.
-async function measure(client: Client, { input, outcome }: Row, start: number) {
+const measure = async (client: Client, { input, outcome }: Row, start: number) => {
   const answer = await ask(client, input)
   const elapsed = performance.now() - start
   assert.deepEqual(answer.structuredContent.outcome, outcome)
   return elapsed
 }
 
-async function measureCold(rows: Row[]) {
+const measureCold = async (rows: Row[]) => {
   const samples: number[] = []
   for (let pass = 0; pass < 3; pass++) {
     for (const row of rows) {
@@ -70,7 +70,7 @@ async function measureCold(rows: Row[]) {
   return samples
 }
 
-async function measureWarm(rows: Row[]) {
+const measureWarm = async (rows: Row[]) => {
   const samples: number[] = []
   await withClient(async client => {
     for (const row of rows) await ask(client, row.input)
@@ -81,7 +81,7 @@ async function measureWarm(rows: Row[]) {
   return samples
 }
 
-function latency(samples: number[]) {
+const latency = (samples: number[]) => {
   const sorted = [...samples].sort((a, b) => a - b)
   const percentile = (p: number) => Number(sorted[Math.ceil(p * samples.length) - 1].toFixed(3))
   return { n: samples.length, p50ms: percentile(0.50), p95ms: percentile(0.95) }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   afterCutoff, compareInstants, directionOf, eligibleLatest, monthsBetween, previousMonth,
-} from '../src/calendar.ts'
+} from '../src/comparison/calendar.ts'
 
 test('movement compares absolute dates, each wait uses its own report', () => {
   for (const [before, after, delta, direction, waits] of [

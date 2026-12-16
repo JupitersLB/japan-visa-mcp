@@ -1,4 +1,4 @@
-import { liveEndpoint } from './endpoint.ts'
+import { liveEndpoint } from './client.ts'
 
 const deadlineMs = 15_000
 const maxResponseBytes = 64 * 1024
@@ -6,7 +6,7 @@ const maxResponseBytes = 64 * 1024
 export type Fetch = (url: URL, options: RequestInit) => Response | Promise<Response>
 
 // This is the sole network boundary. No client-supplied hosts, headers or credentials.
-export async function fetchLive(request: Request, send: Fetch = fetch) {
+export const fetchLive = async (request: Request, send: Fetch = fetch) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin + url.pathname !== liveEndpoint ||
       url.username || url.password || url.hash) throw new Error('Unexpected comparison route')

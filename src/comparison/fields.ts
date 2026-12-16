@@ -26,9 +26,8 @@ const groupLimits = ['group_estimate_only']
 const replayLimits = [...groupLimits, 'reconstruction_only', 'historical_corrections_possible']
 export const limitations = z.array(z.enum(replayLimits))
 
-export function limitsFor(source: z.infer<typeof resolvedBasis> | null) {
-  return source === 'reconstructed' ? replayLimits : groupLimits
-}
+export const limitsFor = (source: z.infer<typeof resolvedBasis> | null) =>
+  source === 'reconstructed' ? replayLimits : groupLimits
 
 export const evidenceProblem = z.enum([
   'not_yet_submitted', 'missing_submission_month', 'incomplete_evidence',

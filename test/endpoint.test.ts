@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apiResponse, type ApiResponse } from '../src/api-response.ts'
-import { createProvider, liveEndpoint, type Send } from '../src/endpoint.ts'
-import { parseQuestion } from '../src/question.ts'
-import { syntheticResponse } from '../src/synthetic-api.ts'
+import { parseQuestion } from '../src/comparison/question.ts'
+import { syntheticResponse } from '../src/demo/transport.ts'
+import { liveEndpoint, readComparison, type Send } from '../src/predictions/client.ts'
+import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
 
 const input = { submitted: '2025-02', timing: 'mid', report: '2025-09', basis: 'auto' }
 
@@ -19,32 +19,31 @@ type Query = {
 type Compared = Extract<ApiResponse, { status: 'compared' }>
 type Mutation = (body: Compared) => void
 
-function requestComparison({ live = false, ...fields }: Query, send: Send) {
-  const provider = createProvider({ live, send, now: () => Date.parse('2026-04-01T00:00:00Z') })
-  const question = parseQuestion({ bureau: 'Tokyo', category: 'permanent-residence', ...fields }, provider)
+const requestComparison = ({ live = false, ...fields }: Query, send: Send) => {
+  const question = parseQuestion({ bureau: 'Tokyo', category: 'permanent-residence', ...fields }, { live })
   assert.ok('group' in question)
-  return provider.read(question)
+  return readComparison(question, { live, send, now: () => Date.parse('2026-04-01T00:00:00Z') })
 }
 
-async function fixture(query: Query, send: Send = syntheticResponse) {
+const fixture = async (query: Query, send: Send = syntheticResponse) => {
   const result = await requestComparison(query, send)
   assert.ok('status' in result)
   return result
 }
 
-async function projected(query: Query) {
+const projected = async (query: Query) => {
   const result = await fixture(query)
   assert.equal(result.status, 'compared')
   return result
 }
 
-async function unavailable(query: Query) {
+const unavailable = async (query: Query) => {
   const result = await fixture(query)
   assert.equal(result.status, 'unavailable')
   return result
 }
 
-async function unavailablePair(query: Query) {
+const unavailablePair = async (query: Query) => {
   const result = await unavailable(query)
   const { previous, current } = result
   assert.ok(previous && current)
@@ -52,13 +51,13 @@ async function unavailablePair(query: Query) {
 }
 
 // Mutations intentionally break the wire contract, after validating a known-good example.
-async function rejectMutation<T>(query: Query, valid: T, mutate: (body: T) => void) {
+const rejectMutation = async <T>(query: Query, valid: T, mutate: (body: T) => void) => {
   mutate(valid)
   const result = await requestComparison(query, () => Response.json(valid))
   assert.deepEqual(result, { error: 'invalid_response' }, String(mutate))
 }
 
-async function reject(query: Query, mutate: Mutation) {
+const reject = async (query: Query, mutate: Mutation) => {
   await rejectMutation(query, await projected(query), mutate)
 }
 
