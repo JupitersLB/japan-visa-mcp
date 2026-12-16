@@ -1,10 +1,12 @@
 # Japan Visa MCP
 
+[![npm version](https://img.shields.io/npm/v/japan-visa-mcp)](https://www.npmjs.com/package/japan-visa-mcp)
+
 Compare two consecutive [Japan Visa Predictions](https://www.jpvisapredict.com/) reports to see whether the estimated completion month changed for a group of applicants.
 
 The local [Model Context Protocol](https://modelcontextprotocol.io/) server provides one read-only tool, `compare_completion_month`. It cannot look up an individual application or predict approval.
 
-[npm package](https://www.npmjs.com/package/japan-visa-mcp) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/0.1.0) · [Live data and privacy](#ask-a-live-question) · [Tool reference](#choose-a-group-and-reports) · [Release notes](docs/releases/0.1.0.md)
+[MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/latest) · [Live data and privacy](#ask-a-live-question) · [Tool reference](#choose-a-group-and-reports) · [Release notes](CHANGELOG.md)
 
 ## Connect an MCP client
 
@@ -15,7 +17,7 @@ Use **Node.js 24.24.0 or later in the 24.x line** and **pnpm** (tested with 10.3
   "mcpServers": {
     "japan-visa": {
       "command": "pnpm",
-      "args": ["dlx", "japan-visa-mcp@0.1.0"]
+      "args": ["dlx", "japan-visa-mcp@0.1.1"]
     }
   }
 }
@@ -43,7 +45,7 @@ Try changing the later report to **August 2025**. The estimate moves from Octobe
 Replace the `args` array with the following and restart the server to enable live reports.
 
 ```json
-["dlx", "japan-visa-mcp@0.1.0", "--live"]
+["dlx", "japan-visa-mcp@0.1.1", "--live"]
 ```
 
 Each accepted live question sends one HTTPS GET to `www.jpvisapredict.com/api/predictions/compare`. The URL contains the bureau, category, submission month and basis, plus any explicit timing and report month. The server sends no credentials or chat transcript.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Both READMEs now show how to start the published package with pnpm. The [npm guide](docs/distribution.md) links to the source tag for this version.
+- The [release workflow](.github/workflows/release.yml) requests signed npm provenance for the tested archive. See [how to verify a release](docs/delivery.md#verify-the-published-package).
+- The comparison tool, synthetic examples and live API behaviour are unchanged.
+
 ## 0.1.0
 
 [First milestone notes](docs/releases/0.1.0.md)
