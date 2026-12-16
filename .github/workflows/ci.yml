@@ -2,35 +2,94 @@ name: CI
 
 on:
   push:
-    branches: [master, setup-mcp]
+    branches: ['**']
   pull_request:
-    branches: [master, setup-mcp]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  workflow_call:
+    outputs:
+      artifact-id:
+        value: ${{ jobs.verify.outputs.artifact-id }}
+      sha256:
+        value: ${{ jobs.verify.outputs.sha256 }}
 
 permissions:
   contents: read
 
+# GitHub folds case in group names. Group by PR number and keep branch pushes independent.
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  audit:
+    uses: ./.github/workflows/dependency-audit.yml
+
   verify:
     name: MCP and package checks
+    needs: audit
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.digest.outputs.sha256 }}
     steps:
+      - name: Select checks by exact branch or PR target
+        id: scope
+        shell: bash
+        run: |
+          # GitHub expressions ignore case, while Git refs are case-sensitive.
+          if [[ "$GITHUB_REF" == refs/heads/master || "$GITHUB_REF_TYPE" == tag ]]; then
+            mode=archive
+          elif [[ "$GITHUB_BASE_REF" == master || "$GITHUB_EVENT_NAME" == merge_group ]]; then
+            mode=full
+          else
+            mode=quick
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Check the release version and master history
+        if: github.ref_type == 'tag'
+        run: node scripts/verify-release.ts
       - name: Enable the pinned pnpm version
         run: corepack enable pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Type-check, run tests and check benchmark answers
-        run: pnpm run check
-      - name: Run the credential-free demo
-        run: pnpm run demo
-      - name: Install the local tarball and exercise the CLI over stdio
-        run: pnpm run test:package
-      - name: Validate server.json against the pinned MCP Registry schema
-        run: pnpm run check:registry
+      - name: Type-check and run integration and end-to-end tests
+        if: steps.scope.outputs.mode == 'quick'
+        run: pnpm run check:quick
+      - name: Run all checks including the benchmark, demo, installed CLI and Registry schema
+        if: steps.scope.outputs.mode != 'quick'
+        run: pnpm run check:release
+
+      # Only milestone and tag pushes produce a downloadable candidate.
+      - name: Record the tested tarball digest
+        id: digest
+        if: github.event_name == 'push' && !github.event.deleted && steps.scope.outputs.mode == 'archive'
+        shell: bash
+        run: |
+          cd artifacts
+          files=(japan-visa-mcp-*.tgz)
+          test "${#files[@]}" -eq 1
+          sha256sum "${files[0]}" > SHA256SUMS
+          echo "sha256=$(cut -d ' ' -f 1 SHA256SUMS)" >> "$GITHUB_OUTPUT"
+      - name: Keep the tested package for review
+        id: upload
+        if: steps.digest.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: japan-visa-mcp-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/japan-visa-mcp-*.tgz
+            artifacts/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -2,12 +2,7 @@
 
 Start with the [offline example](README.md#try-it). The project uses Node.js 24 LTS (24.24.0 or newer in the 24.x line), pnpm, TypeScript modules and the built-in Node test runner.
 
-To work on the development branch, clone it directly.
-
-```sh
-git clone --branch setup-mcp https://github.com/JupitersLB/japan-visa-mcp.git
-cd japan-visa-mcp
-```
+Work on a branch of your choice. Run the following commands from its checkout.
 
 ## Check a change
 
@@ -18,7 +13,16 @@ pnpm run check
 
 `pnpm run check` runs `git diff --check HEAD` for whitespace errors in tracked changes, then `pnpm run typecheck`, the offline tests (including a real package build and inspection) and the offline benchmark. The benchmark checks answers before timing them. It fails on an incorrect answer and has no machine-specific latency threshold. Stage new files before the final check so Git includes them.
 
-[CI](.github/workflows/ci.yml) runs on pushes and pull requests to `setup-mcp` and `master`. It installs the locked dependencies with install scripts disabled, runs `pnpm run check` and exercises `pnpm run demo`. It also runs the separate package installation and Registry checks below. The workflow uses the Node.js version in [.nvmrc](.nvmrc). The tests, benchmark and demo use synthetic data and require no access to Japan Visa Predictions.
+[CI](.github/workflows/ci.yml) selects checks by event and pull request target. Every run starts with the [dependency audit](.github/workflows/dependency-audit.yml) and a frozen install with lifecycle scripts disabled.
+
+| Event | Checks | Output |
+| --- | --- | --- |
+| Push to any development branch or PR targeting one | `pnpm run check:quick` runs the whitespace, strict type and offline test checks | Test results |
+| PR targeting `master` or merge queue candidate | `pnpm run check:release` adds the benchmark, demo, clean consumer install and Registry schema validation | Test results |
+| Push to `master` | Same full checks | Tested npm archive and SHA-256 for review |
+| New version tag | Version and history checks followed by full verification | [Gated delivery](docs/delivery.md) |
+
+A push to a branch with an open PR can have two runs. The push tests the branch head. The PR tests the proposed merge. Only superseded runs of the same PR are cancelled. Branch names are matched case-sensitively. The full check may contact npm and the public MCP schema host. Comparisons use synthetic data throughout.
 
 ### Test at the boundary
 
@@ -58,7 +62,7 @@ Run the advisory check separately. It sends dependency metadata to the package r
 pnpm audit --audit-level=low
 ```
 
-The [read-only workflow](.github/workflows/dependency-audit.yml) checks the lockfile on pushes and pull requests to `setup-mcp` and `master`. GitHub Dependabot alerts monitor the default branch. GitHub secret scanning and push protection cover supported credential patterns. Always inspect the staged diff. Keep raw captures and credentials out of Git.
+The read-only audit checks the lockfile from a sparse checkout without running application code. GitHub Dependabot alerts monitor the default branch. GitHub secret scanning and push protection cover supported credential patterns. Always inspect the staged diff. Keep raw captures and credentials out of Git.
 
 Report a suspected security issue using the [private reporting instructions](SECURITY.md). Do not post sensitive details in public CI logs.
 
