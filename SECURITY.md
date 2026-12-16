@@ -24,7 +24,9 @@ The checkout is marked private to prevent accidental publication. Use `pnpm run 
 
 [CI](.github/workflows/ci.yml) has read-only repository access. Every branch and pull request runs a blocking dependency audit and offline tests. Full verification also checks installation with lifecycle scripts disabled and validates Registry metadata.
 
-The [release workflow](.github/workflows/release.yml) can request npm staging only for a protected version tag after verification. This requires explicit repository opt-in and a separately configured, approval-protected `npm-production` environment. Only that job receives OIDC permission. It downloads the tested archive by ID, verifies its digest and runs no project scripts. Use stage-only npm trust, restrict tag creation and require maintainer review with two-factor authentication. See [release controls and first publication](docs/delivery.md) before enabling staging.
+The [release workflow](.github/workflows/release.yml) can request npm staging only for a protected version tag after verification. This requires explicit repository opt-in and a separately configured, approval-protected `npm-production` environment. Only that job receives OIDC permission in the release workflow. It downloads the tested archive by ID, verifies its digest and runs no project scripts. Use stage-only npm trust, restrict tag creation and require maintainer review with two-factor authentication. See [release controls and first publication](docs/delivery.md) before enabling staging.
+
+The separate [Registry workflow](.github/workflows/registry.yml) verifies the public npm archive and its signed provenance from protected `master`. Only a missing, newer listing can start its isolated OIDC job. That job runs a digest-pinned publisher without a checkout or project dependencies. It cannot use the npm staging trust. See [Registry verification and recovery](docs/delivery.md#automatic-mcp-registry-updates).
 
 ## Limits and failure handling
 

@@ -3,14 +3,14 @@ import project from '../package.json' with { type: 'json' }
 import server from '../server.json' with { type: 'json' }
 
 export const schemaUrl = 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json'
-const repositoryUrl = 'https://github.com/JupitersLB/japan-visa-mcp'
+export const repositoryUrl = 'https://github.com/JupitersLB/japan-visa-mcp'
 const exactVersion = /^\d+\.\d+\.\d+$/
 
 // Select public fields explicitly. Never propagate workspace scripts or local development settings.
-export const releaseManifest = () => {
-  const { name, version, description, mcpName, license, type, repository, homepage, bugs } = project
-  const { engines, bin, files, dependencies } = project
-  assert.equal(project.private, true, 'Keep the checkout private to npm')
+export const releaseManifest = (source = project) => {
+  const { name, version, description, mcpName, license, type, repository, homepage, bugs } = source
+  const { engines, bin, files, dependencies } = source
+  assert.equal(source.private, true, 'Keep the checkout private to npm')
   assert.equal(name, 'japan-visa-mcp')
   assert.equal(mcpName, 'io.github.JupitersLB/' + name)
   assert.match(version, exactVersion)
@@ -27,8 +27,8 @@ export const releaseManifest = () => {
 }
 
 // Only advertise the offline stdio launch. An installer must never opt a user into sending group details.
-export const checkRegistry = (metadata: unknown = server) => {
-  const { name, version, description, mcpName } = releaseManifest()
+export const checkRegistry = (metadata: unknown = server, source = project) => {
+  const { name, version, description, mcpName } = releaseManifest(source)
   assert.deepEqual(metadata, {
     $schema: schemaUrl,
     name: mcpName,

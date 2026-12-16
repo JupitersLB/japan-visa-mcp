@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Automate MCP Registry updates after both npm release approvals. Verify the published package and signed provenance, retry delayed approvals hourly and check the public listing.
+
 ## 0.1.2
 
 - Pass an explicit local path to npm so the release job stages the verified archive with signed provenance.

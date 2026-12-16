@@ -1,0 +1,109 @@
+name: MCP Registry
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      verify_only:
+        description: Require a matching live listing and never publish
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Verify public npm release and Registry state
+    if: >-
+      github.repository == 'JupitersLB/japan-visa-mcp' &&
+      github.ref == 'refs/heads/master' && github.ref_protected &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.path == '.github/workflows/release.yml'))
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      publish: ${{ steps.sync.outputs.publish }}
+      manifest: ${{ steps.sync.outputs.manifest }}
+    steps:
+      # Expressions fold case. Check the exact ref before running any repository code.
+      - run: test "$GITHUB_REF" = refs/heads/master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: sync
+        env:
+          RELEASE_TAG: ${{ github.event.workflow_run.head_branch }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: node scripts/registry/check.ts
+
+  publish:
+    name: Publish and verify the missing Registry entry
+    needs: check
+    if: needs.check.outputs.publish == 'true' && !inputs.verify_only
+    permissions:
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      # No checkout, package installation, user-supplied command or release artifact.
+      - name: Verify the pinned MCP publisher
+        shell: bash
+        run: |
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location \
+            --max-time 45 --output publisher.tgz \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.33/mcp-publisher_linux_amd64.tar.gz
+          echo '826bc9bcb14468966d32860c3009b1f47457ada2a07315d33e7a48efebb423d2  publisher.tgz' | sha256sum --check --strict
+          tar -xzf publisher.tgz mcp-publisher
+      - name: Publish once and check both public records
+        id: publish_registry
+        shell: bash
+        env:
+          MANIFEST: ${{ needs.check.outputs.manifest }}
+        run: |
+          printf '%s' "$MANIFEST" | base64 --decode > server.json
+          ./mcp-publisher validate server.json
+          version=$(jq -er .version server.json)
+          name=$(jq -er '.name | @uri' server.json)
+          versions="https://registry.modelcontextprotocol.io/v0.1/servers/$name/versions"
+          get() {
+            curl --proto '=https' --fail --silent --show-error --max-time 10 "$1"
+          }
+          get https://registry.npmjs.org/japan-visa-mcp | jq -e --arg v "$version" '."dist-tags".latest == $v'
+          ./mcp-publisher login github-oidc
+          # A lost response can follow a successful write. Only matching public records mean success.
+          ./mcp-publisher publish --skip-existing server.json || echo 'Checking whether the write took effect.'
+          matches() {
+            get "$versions/$1" | jq -e --slurpfile expected server.json '
+              .server == $expected[0] and
+              (._meta["io.modelcontextprotocol.registry/official"] | .status == "active" and .isLatest == true)'
+          }
+          for attempt in {1..6}; do
+            if matches "$version" && matches latest; then
+              echo "Verified $version and latest in the MCP Registry."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Registry readback failed. Inspect the public records before retrying.' >&2
+          exit 1

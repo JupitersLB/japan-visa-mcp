@@ -18,7 +18,13 @@ flowchart TD
     J -->|Protected tag and explicit opt-in| K["Environment approval"]
     K --> L["Verify digest and stage on npm"]
     L --> M["Maintainer review and 2FA"]
-    M --> N["Verify public package before MCP registration"]
+    M --> N["Verify public npm bytes, signature and tagged source"]
+    S["Hourly check or manual run on master"] --> N
+    N --> O{"Exact Registry entry"}
+    O -->|Missing and newer| P["Publish tagged server.json with Registry OIDC"]
+    O -->|Already present| Q["Verify active version and latest"]
+    P --> Q
+    O -->|Conflict| R["Stop and investigate"]
 ```
 
 Full CI also runs the staging script against a copy of the archive in an isolated directory. npm runs offline in dry-run mode without credentials. CI checks the version and SHA-512 integrity that npm reports. Actual signing and staging require the protected job.
@@ -58,7 +64,7 @@ The following controls require configuration by the repository and npm owners. T
 3. Configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for GitHub Actions with owner `JupitersLB`, repository `japan-visa-mcp`, workflow `release.yml` and environment `npm-production`. Allow staging only. Keep direct publishing and dist-tag management disabled. Do this shortly before the intended release because unused trust configurations expire.
 4. Set the GitHub **repository variable** `NPM_STAGING_ENABLED` to `true`. Remove it to disable future staging. No npm token belongs in the repository.
 
-Only the environment job can request an OIDC token. It downloads the artifact by ID from the same run, checks the digest from the verification job and submits the tested tarball to npm staging. It has no checkout or dependency installation. If a run fails, check npm for a pending or published version before retrying. Review and approve staged versions on npm with 2FA.
+Within the release workflow, only the environment job can request an OIDC token. It downloads the artifact by ID from the same run, checks the digest from the verification job and submits the tested tarball to npm staging. It has no checkout or dependency installation. If a run fails, check npm for a pending or published version before retrying. Review and approve staged versions on npm with 2FA.
 
 ## Verify the published package
 
@@ -76,6 +82,23 @@ pnpm view "japan-visa-mcp@$version" mcpName dist.attestations --json --registry=
 
 Check that `mcpName` matches [server.json](../server.json) at the tag. Stop if the integrity check fails, the attestation is missing or the source differs. Recheck the published CLI with the [synthetic example](../README.md#example-comparison).
 
-## MCP Registry handoff
+## Automatic MCP Registry updates
 
-Registry versions are published separately and may lag behind npm. The [MCP Registry](https://modelcontextprotocol.io/registry/quickstart) verifies package ownership against npm. An authorised maintainer can then submit the tagged `server.json` separately. Neither MCP registration nor a GitHub Release runs automatically.
+Approve the GitHub `npm-production` job and then review the staged package on npm with 2FA. These are still the two release approvals. The [MCP Registry workflow](../.github/workflows/registry.yml) runs after a successful **Release** run. It checks npm every 30 seconds for up to five minutes. A staged package may still be awaiting approval. If the tag has not become public as npm’s `latest`, the workflow defers the update.
+
+An hourly run at 23 minutes past the hour checks npm’s public `latest` again. GitHub can delay scheduled runs. Recovery follows the newest stable release only. It never rolls the listing back or fills in superseded versions. Complete one release before starting the next.
+
+1. A read-only job on protected `master` reads the tagged manifests as data. It checks the tag against the first-parent history, the npm identity and the default offline stdio launch. It hashes the public tarball and [verifies the signed provenance](../scripts/registry/provenance.ts) against the bytes, commit, tag, release workflow and `npm-production` environment.
+2. Matching active entries at the exact version and [latest](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.JupitersLB%2Fjapan-visa-mcp/versions/latest) finish the run without requesting a token. Only a missing version newer than the active listing can reach the publisher.
+3. An isolated job verifies the pinned publisher’s SHA-256, validates the tagged `server.json` and rechecks npm’s latest version. It uses [GitHub OIDC](https://modelcontextprotocol.io/registry/github-actions) to publish the listing. It has no npm credentials or checkout. The job checks both public Registry records, including after a lost response. An identical active version is safe to retry.
+
+### Check or recover a listing
+
+Open **Actions → MCP Registry → Run workflow** on `master`. Select **Require a matching live listing and never publish** to check the live state without writing. Leave it clear to retry registration after npm approval. The same checks run in either mode. No run stages another package or creates a GitHub Release.
+
+For a local read-only check, use a full checkout with the release tags, `origin/master` and the locked dependencies. Run `VERIFY_ONLY=true node scripts/registry/check.ts`. This contacts npm, Sigstore and the MCP Registry.
+
+- **Awaiting npm approval** — inspect the staged archive and finish the existing npm review. Allow the next scheduled run to catch up or run the workflow once.
+- **Signature, integrity or identity failure** — compare the protected tag and release run with the npm provenance above. Investigate the mismatch before continuing.
+- **Conflict, inactive listing or stale latest** — inspect both Registry records. Allow for propagation, then verify again. Do not overwrite a conflicting version or reuse the tag.
+- **Publisher failure** — check both public records first. If the version is still missing, resolve the reported failure and retry **MCP Registry**. Leave **Release** alone.

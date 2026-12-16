@@ -70,6 +70,9 @@ jobs:
         if: steps.scope.outputs.mode != 'quick'
         run: pnpm run check:release
 
+      - name: Rehearse Registry publication offline without credentials
+        run: bash test/ci/registry.sh
+
       - name: Rehearse the release command offline without credentials
         if: steps.scope.outputs.mode != 'quick'
         shell: bash
