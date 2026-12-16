@@ -9,7 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\"",
+    "test": "node --test \"test/e2e/*.test.ts\" \"test/integration/*.test.ts\"",
+    "test:e2e": "node --test \"test/e2e/*.test.ts\"",
+    "test:integration": "node --test \"test/integration/*.test.ts\"",
     "check": "git diff --check HEAD && pnpm run typecheck && pnpm test && pnpm run benchmark",
     "demo": "node examples/compare.ts demo",
     "live": "node examples/compare.ts live",

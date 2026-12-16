@@ -14,12 +14,12 @@ Use `pnpm run benchmark --samples` to include every latency sample. The first JS
 
 ## Reference run
 
-Measured at [05b9e21](https://github.com/JupitersLB/japan-visa-mcp/commit/05b9e217825abf8ce83d64e2dfed5b191d77b1c3) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio. All data came from the [synthetic provider](../src/demo/transport.ts). To repeat this run using the same code, select `git switch --detach 05b9e21` in a fresh clone before `pnpm install --frozen-lockfile --ignore-scripts`.
+Measured at [7351af0](https://github.com/JupitersLB/japan-visa-mcp/commit/7351af01e6c32ad019161b874b7427a27c5de608) on 16 December 2026 with an Apple M4 Pro, macOS 26.5.1 (Darwin 25.5.0, arm64), Node.js 24.24.0, pnpm 10.34.10 and the [locked dependencies](../pnpm-lock.yaml). The official MCP client and server packages were both 2.5.0, using stdio. All data came from the [synthetic provider](../src/demo/transport.ts). To repeat this run using the same code, select `git switch --detach 7351af0` in a fresh clone before `pnpm install --frozen-lockfile --ignore-scripts`.
 
 | Comparison tool | Completed questions | p50 | p95 |
 | --- | ---: | ---: | ---: |
-| Fresh server and SDK connection | 78 / 78 | 140.941 ms | 146.662 ms |
-| Reused server and connection | 1,300 / 1,300 | 0.150 ms | 0.313 ms |
+| Fresh server and SDK connection | 78 / 78 | 138.300 ms | 147.949 ms |
+| Reused server and connection | 1,300 / 1,300 | 0.149 ms | 0.324 ms |
 
 All 26 distinct questions matched the expected results. There were **6 correct movements, 3 correct unchanged estimates and 17 justified abstentions**. False changes, missed changes and unsupported comparisons were all zero. The timed repetitions measure latency and repeatability. They add no independent correctness cases.
 
@@ -44,7 +44,7 @@ The command above runs the current implementation. The earlier experiment used a
 
 ## What counts as a correct answer
 
-The [26 fixed questions](../examples/cases.ts) use hand-calculated expectations. The oracle contains no calls to the comparison code. The SDK client lists tools and validates the structured results. [Protocol tests](../test/stdio.test.ts) also check text, evidence and input validation. [Scorer tests](../test/score.test.ts) deliberately feed in wrong answers.
+The [26 fixed questions](../examples/cases.ts) use hand-calculated expectations. The oracle contains no calls to the comparison code. The SDK client lists tools and validates the structured results. [Protocol tests](../test/e2e/stdio.test.ts) also check text, evidence and input validation. The [benchmark integration test](../test/integration/benchmark.test.ts) swaps and alters real stdio replies to verify that the scorer catches incorrect answers.
 
 | Case | Expected observation |
 | --- | --- |

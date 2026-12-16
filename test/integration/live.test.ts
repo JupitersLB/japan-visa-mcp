@@ -1,33 +1,27 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare } from '../src/comparison/compare.ts'
-import { syntheticResponse } from '../src/demo/transport.ts'
-import { ask, serverTransport, withClient } from '../src/mcp/client.ts'
-import { describe } from '../src/mcp/describe.ts'
-import type { Send } from '../src/predictions/client.ts'
-import { fetchLive } from '../src/predictions/live.ts'
-import { createProvider } from '../src/predictions/provider.ts'
-import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
+import { compare } from '../../src/comparison/compare.ts'
+import { describe } from '../../src/mcp/describe.ts'
+import type { Send } from '../../src/predictions/client.ts'
+import { fetchLive } from '../../src/predictions/live.ts'
+import { createProvider } from '../../src/predictions/provider.ts'
+import { apiResponse, type ApiResponse } from '../../src/predictions/response.ts'
+import { demoResponse } from '../support/demo-response.ts'
 
 const endpoint = 'https://www.jpvisapredict.com/api/predictions/compare'
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02' }
 
-const compareLive = (input: unknown, send: Send, now?: () => number) => {
-  return compare(input, createProvider({ live: true, send, now }))
-}
-
-// A controlled substitute for the HTTPS response. No network traffic in the suite.
-const fixture = async (url: URL) => {
-  return syntheticResponse(new Request('https://synthetic.invalid/predictions/compare' + url.search))
-}
+const compareLive = (input: unknown, send: Send, now?: () => number) =>
+  compare(input, createProvider({ live: true, send, now }))
 
 test('live selects the public route once with no default month, timing or credential', async () => {
   // Keep the synthetic February 2026 report within the live freshness window.
   const now = () => Date.parse('2026-04-15T12:00:00Z')
   const reads: { url: URL, options: RequestInit }[] = []
-  const result = await compareLive(question, request => fetchLive(request, async (url, options) => {
+  const input = { ...question, bureau: 'TOKYO', category: 'permanent_residence' }
+  const result = await compareLive(input, request => fetchLive(request, (url, options) => {
     reads.push({ url, options })
-    return fixture(url)
+    return demoResponse(url)
   }), now)
   assert.equal(reads.length, 1)
   const [{ url, options }] = reads
@@ -42,6 +36,7 @@ test('live selects the public route once with no default month, timing or creden
   assert.deepEqual(options.headers, { accept: 'application/json' })
   assert.ok(options.signal instanceof AbortSignal)
   assert.equal(result.outcome.status, 'compared')
+  assert.deepEqual(result.outcome.group, { ...question, timing: 'mid' })
   assert.equal(result.outcome.current.provenance.kind, 'live')
   assert.equal(result.outcome.timingDefaulted, true)
   assert.match(describe(result), /published snapshots/i)
@@ -49,8 +44,13 @@ test('live selects the public route once with no default month, timing or creden
 })
 
 test('an omitted live cutoff expires at the start of the fourth month in Japan', async () => {
-  const boundary = Date.parse('2026-06-01T00:00:00+09:00')
-  const send: Send = request => fixture(new URL(request.url))
+  const boundary = Date.parse('2026-01-01T00:00:00+09:00')
+  const send: Send = request => {
+    const url = new URL(request.url)
+    assert.equal(url.searchParams.has('reporting_month'), false)
+    url.searchParams.set('reporting_month', '2025-09')
+    return demoResponse(url)
+  }
   const before = await compareLive(question, send, () => boundary - 1)
   const after = await compareLive(question, send, () => boundary)
   assert.equal(before.outcome.status, 'compared')
@@ -74,7 +74,7 @@ test('live evidence must already exist when the client receives it, even at an e
   for (const [basis, mutate] of mutations) {
     const input = { ...question, report: '2026-02', basis }
     const answer = await compareLive(input, async request => {
-      const response = await fixture(new URL(request.url))
+      const response = demoResponse(new URL(request.url))
       const body = apiResponse.parse(await response.json())
       assert.equal(body.status, 'compared')
       mutate(body)
@@ -90,54 +90,82 @@ test('live evidence must already exist when the client receives it, even at an e
 test('the live clock can coincide with publication at millisecond precision', async () => {
   const input = { ...question, report: '2026-02', basis: 'published' }
   const now = () => Date.parse('2026-03-10T10:00:00Z')
-  const answer = await compareLive(input, request => fixture(new URL(request.url)), now)
+  const answer = await compareLive(input, request => demoResponse(new URL(request.url)), now)
   assert.equal(answer.outcome.status, 'compared')
   assert.equal(answer.outcome.current.provenance.publishedAt, '2026-03-10T10:00:00Z')
 })
 
-test('live maps named groups and preserves explicit historical inputs', async () => {
-  const calls: Record<string, string>[] = []
-  const result = await compareLive({
-    ...question, bureau: 'Chubu Airport', category: 'status-change',
-    timing: 'late', report: '2025-09', basis: 'reconstructed',
-  }, async request => {
-    calls.push(Object.fromEntries(new URL(request.url).searchParams))
+test('aliases and timing defaults survive the round trip from question to GET and back', async () => {
+  const group = { category: 'status_change', submitted: '2025-01' }
+  const requests: Record<string, string>[] = []
+  const send: Send = request => {
+    requests.push(Object.fromEntries(new URL(request.url).searchParams))
     return new Response(null, { status: 503 })
-  })
-  assert.deepEqual(calls, [{
-    location: 'chubu_airport', application_type: 'status_change', submitted_from: '2025-02',
-    submission_timing: 'late', reporting_month: '2025-09', basis: 'reconstructed',
-  }])
-  assert.match(describe(result), /Chubu Airport status change group/)
-  assert.equal(result.outcome.status, 'unavailable')
-  assert.equal(result.outcome.reason, 'provider_error')
+  }
+
+  for (const bureau of ['Chubu Airport', 'chubu_airport', 'CHUBU-AIRPORT']) {
+    const { outcome } = await compareLive({ ...group, bureau }, send)
+    assert.equal(outcome.status, 'unavailable')
+    assert.equal(outcome.reason, 'provider_error')
+    assert.deepEqual(outcome.group, {
+      bureau: 'Chubu Airport', category: 'status-change', submitted: '2025-01', timing: 'mid',
+    })
+    assert.equal(outcome.timingDefaulted, true)
+  }
+  const explicit = await compareLive({
+    ...group, bureau: 'Chubu Airport', timing: 'late', report: '2025-09', basis: 'reconstructed',
+  }, send)
+  const normal = {
+    location: 'chubu_airport', application_type: 'status_change', submitted_from: '2025-01', basis: 'auto',
+  }
+  assert.deepEqual(requests, [
+    normal, normal, normal,
+    { ...normal, submission_timing: 'late', reporting_month: '2025-09', basis: 'reconstructed' },
+  ])
+  assert.match(describe(explicit), /Chubu Airport status change group/)
+  assert.equal(explicit.outcome.status, 'unavailable')
+  assert.equal(explicit.outcome.timingDefaulted, false)
+  assert.equal(explicit.outcome.currentReport, '2025-09')
 })
 
-test('untrusted values and incomplete dates never trigger live requests', async () => {
+test('missing years ask for clarification and malformed group fields never leave the process', async () => {
   let calls = 0
+  const unexpected: Send = () => {
+    calls++
+    throw new Error('unexpected lookup')
+  }
+  for (const submitted of ['  Sept. ', 'february', '9', '', 'Feb']) {
+    const { outcome } = await compareLive({ ...question, submitted }, unexpected)
+    assert.equal(outcome.status, 'clarification')
+    assert.equal(outcome.reason, 'submission_required')
+  }
   for (const patch of [
-    { submitted: 'Feb' }, { submitted: '2025-2' }, { report: '2026-13' }, { timing: 'mid&report=1' },
+    { submitted: '2025-2' }, { report: '2026-13' }, { timing: 'mid&report=1' }, { report: '2024-12' },
     { bureau: 'Tokyo?x=y' }, { category: 'other' }, { url: 'https://elsewhere.invalid/' },
+    { report: '2025-02\n' }, { category: 'status_change?extra=true' }, { live: false },
   ]) {
-    const answer = await compareLive({ ...question, ...patch }, () => {
-      calls++
-      throw new Error('unexpected lookup')
-    })
-    assert.notEqual(answer.outcome.status, 'compared')
-    assert.ok(!('direction' in answer.outcome))
+    const { outcome } = await compareLive({ ...question, ...patch }, unexpected)
+    assert.equal(outcome.status, 'unavailable')
+    assert.equal(outcome.reason, 'unsupported_input')
+    assert.ok(!('direction' in outcome))
   }
   assert.equal(calls, 0)
 })
 
-test('live transport only permits GET requests to the fixed comparison path', async () => {
+test('a misrouted live request fails closed before the network and returns no estimate', async () => {
   let sent = 0
   for (const request of [
     new Request('https://www.jpvisapredict.com/other'), new Request(endpoint.replace('https:', 'http:')),
     new Request('https://example.invalid/api/predictions/compare'), new Request(endpoint, { method: 'POST' }),
-  ]) await assert.rejects(() => fetchLive(request, () => {
-    sent++
-    throw new Error('unexpected request')
-  }))
+  ]) {
+    const { outcome } = await compareLive(question, () => fetchLive(request, () => {
+      sent++
+      return Response.json({})
+    }))
+    assert.equal(outcome.status, 'unavailable')
+    assert.equal(outcome.reason, 'provider_error')
+    assert.ok(!('changeMonths' in outcome))
+  }
   assert.equal(sent, 0)
 })
 
@@ -168,16 +196,4 @@ test('malformed, oversized, redirected, failed or timed out live calls fail clos
     assert.ok(!('changeMonths' in result.outcome))
     assert.doesNotMatch(JSON.stringify(result), /private details|synthetic|elsewhere/i)
   }
-})
-
-test('live stdio advertises network use and asks for the year before fetching', { timeout: 10000 }, async () => {
-  await withClient(async (client, tools) => {
-    assert.equal(tools.length, 1)
-    assert.equal(tools[0].annotations?.openWorldHint, true)
-    assert.equal(tools[0].annotations?.readOnlyHint, true)
-    assert.match(tools[0].description ?? '', /www\.jpvisapredict\.com/)
-    const response = await ask(client, { ...question, submitted: 'February' })
-    assert.equal(response.structuredContent.outcome.status, 'clarification')
-    assert.match(response.content[0].text, /year and month/)
-  }, serverTransport({ live: true }))
 })

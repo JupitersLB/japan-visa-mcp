@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseQuestion } from '../src/comparison/question.ts'
-import { syntheticResponse } from '../src/demo/transport.ts'
-import { liveEndpoint, readComparison, type Send } from '../src/predictions/client.ts'
-import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
+import { parseQuestion } from '../../src/comparison/question.ts'
+import { syntheticResponse } from '../../src/demo/transport.ts'
+import { liveEndpoint, readComparison, type Send } from '../../src/predictions/client.ts'
+import { apiResponse, type ApiResponse } from '../../src/predictions/response.ts'
 
 const input = { submitted: '2025-02', timing: 'mid', report: '2025-09', basis: 'auto' }
 

@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare, type Provider } from '../src/comparison/compare.ts'
-import type { Question } from '../src/comparison/question.ts'
-import { localOutcome, outputSchema } from '../src/comparison/result.ts'
-import { syntheticResponse } from '../src/demo/transport.ts'
-import type { Send } from '../src/predictions/client.ts'
-import { createProvider } from '../src/predictions/provider.ts'
-import { apiResponse } from '../src/predictions/response.ts'
+import { compare } from '../../src/comparison/compare.ts'
+import { outputSchema } from '../../src/comparison/result.ts'
+import { syntheticResponse } from '../../src/demo/transport.ts'
+import type { Send } from '../../src/predictions/client.ts'
+import { createProvider } from '../../src/predictions/provider.ts'
+import { apiResponse } from '../../src/predictions/response.ts'
 
 const simulate = (input: unknown, send: Send = syntheticResponse) => compare(input, createProvider({ send }))
 
@@ -56,6 +55,7 @@ for (const [input, reason] of [
   [{ submitted: '2025-03' }, 'incomplete_evidence'],
   [{ submitted: '2025-04' }, 'provider_error'],
   [{ bureau: 'Osaka' }, 'unsupported_input'],
+  [{ bureau: 'Chubu Airport', category: 'status-change' }, 'unsupported_input'],
   [{ category: 'student' }, 'unsupported_input'],
   [{ timing: 'unknown' }, 'unsupported_input'],
   [{ submitted: '0000-02' }, 'unsupported_input'],
@@ -81,24 +81,34 @@ test('asks for the submission year without fetching reports', async () => {
   }
 })
 
-test('no implicit retries or local fallback on malformed evidence or a provider error', async () => {
-  let count = 0
-  const malformed = await simulate(query, async request => {
-    count++
-    const payload = apiResponse.parse(await (await syntheticResponse(request)).json())
+test('two individually valid but different model versions cannot support a comparison', async () => {
+  let reads = 0
+  const respond = (currentVersion: string): Send => async request => {
+    reads++
+    const payload = apiResponse.parse(await syntheticResponse(request).json())
     assert.equal(payload.status, 'compared')
-    payload.current.provenance.model_version = 'other'
-    return Response.json(payload)
-  })
-  assert.equal(count, 1)
-  assert.equal(malformed.outcome.status, 'unavailable')
-  assert.equal(malformed.outcome.reason, 'invalid_response')
-  assert.ok(!('direction' in malformed.outcome))
+    payload.previous.provenance.model_version = '1'
+    payload.current.provenance.model_version = currentVersion
+    return Response.json(apiResponse.parse(payload))
+  }
+
+  const matching = await simulate(query, respond('1'))
+  assert.equal(matching.outcome.status, 'compared')
+  const mismatch = await simulate(query, respond('2'))
+  assert.equal(mismatch.outcome.status, 'unavailable')
+  assert.equal(mismatch.outcome.reason, 'invalid_response')
+  assert.ok(!('changeMonths' in mismatch.outcome))
+  assert.ok(!('direction' in mismatch.outcome))
+  assert.equal(reads, 2)
+})
+
+test('provider errors do not trigger retries or a local fallback', async () => {
+  let count = 0
   const failure = await simulate(query, () => {
     count++
     throw new Error('sensitive data')
   })
-  assert.equal(count, 2)
+  assert.equal(count, 1)
   assert.equal(failure.outcome.status, 'unavailable')
   assert.equal(failure.outcome.reason, 'provider_error')
   assert.doesNotMatch(JSON.stringify(failure), /sensitive data/)
@@ -125,30 +135,4 @@ test('all submission timings and a selected reporting month reach the endpoint u
     })
   }
   assert.deepEqual(calls, [['early', '2025-09'], ['mid', '2025-09'], ['late', '2025-09']])
-})
-
-test('the provider receives only canonical fields and cannot be selected by the caller', async () => {
-  const reads: Question[] = []
-  const provider: Provider = {
-    live: true,
-    read: async (question) => {
-      reads.push(question)
-      return localOutcome('provider_error', question)
-    },
-  }
-  const input = { bureau: 'TOKYO', category: 'permanent_residence', submitted: '2025-02' }
-  const rejected = await compare({ ...input, live: false }, provider)
-  assert.equal(rejected.outcome.status, 'unavailable')
-  assert.equal(rejected.outcome.reason, 'unsupported_input')
-  assert.equal(reads.length, 0)
-
-  const result = await compare(input, provider)
-  assert.deepEqual(reads, [{
-    group: { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', timing: 'mid' },
-    timingDefaulted: true, requestedBasis: 'auto', report: undefined,
-  }])
-  assert.match(result.source, /live/)
-  assert.equal(result.outcome.status, 'unavailable')
-  assert.equal(result.outcome.reason, 'provider_error')
-  assert.ok(!('changeMonths' in result.outcome))
 })

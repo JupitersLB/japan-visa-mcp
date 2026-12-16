@@ -11,7 +11,7 @@ const run = (script: string, ...args: string[]) => {
   return result
 }
 
-const example = '../examples/compare.ts'
+const example = '../../examples/compare.ts'
 
 test('only one JSON question can be submitted and rejected values stay out of errors', () => {
   for (const args of [
@@ -37,7 +37,7 @@ test('a single demo question prints the explanation and the validated JSON resul
 })
 
 test('unknown server flags fail before stdio starts and leave stdout clean', () => {
-  const result = run('../src/server.ts', '--live', 'sensitive')
+  const result = run('../../src/server.ts', '--live', 'sensitive')
   assert.equal(result.status, 1)
   assert.equal(result.stdout, '')
   assert.match(result.stderr, /Usage/)
@@ -45,7 +45,7 @@ test('unknown server flags fail before stdio starts and leave stdout clean', () 
 })
 
 test('the server exits on an oversized frame even if the client keeps stdin open', async t => {
-  const server = fileURLToPath(new URL('../src/server.ts', import.meta.url))
+  const server = fileURLToPath(new URL('../../src/server.ts', import.meta.url))
   const child = spawn(process.execPath, [server], { timeout: 5000 })
   t.after(() => child.stdin.destroy())
   const closed = once(child, 'close')

@@ -20,18 +20,22 @@ pnpm run check
 
 [CI](.github/workflows/ci.yml) runs on pushes and pull requests to `setup-mcp` and `master`. It installs the locked dependencies with install scripts disabled, runs `pnpm run check` and exercises `pnpm run demo`. All three use the Node.js version in [.nvmrc](.nvmrc). The tests, benchmark and demo use synthetic data and require no access to Japan Visa Predictions.
 
-| While working on | Focused check |
-| --- | --- |
-| Group names, input defaults or monthly cutoffs | `node --test test/question.test.ts test/calendar.test.ts` |
-| Requests, evidence, provenance or transport errors | `node --test test/endpoint.test.ts test/live.test.ts` |
-| Tool output and the CLI | `node --test test/comparison.test.ts test/stdio.test.ts test/cli.test.ts` |
-| Scoring or measurements | `node --test test/score.test.ts` and `pnpm run benchmark --samples` |
+### Test at the boundary
 
-The live transport tests use controlled responses. Do not require network access or credentials for the test suite. Use `pnpm run demo` to read the explanations a client receives.
+`pnpm test` runs both suites. Keep tests offline and credential-free. The live-mode tests supply controlled HTTP responses, including when the client starts a separate server process.
+
+| Command | What it exercises |
+| --- | --- |
+| `pnpm run test:e2e` | The CLI and real MCP client and server over stdio, including discovery, answers and invalid input |
+| `pnpm run test:integration` | Request construction, validation, reporting dates, transport failures, request limits and benchmark scoring |
+
+Add a `*.test.ts` file under [test/e2e](test/e2e) for behaviour a user can see or [test/integration](test/integration) for interactions between components. Cover ordinary helpers through those paths. Reserve isolated unit tests for exceptionally complex logic that is hard to exercise through either boundary.
+
+Run one file with `node --test test/integration/reporting.test.ts`. Use `pnpm run demo` to read the explanations a client receives.
 
 ## Security checks
 
-Run `node --test test/security.test.ts test/limits.test.ts test/live.test.ts test/cli.test.ts` to check input boundaries, safe output, traffic limits and transport behaviour with controlled responses.
+Run `node --test test/integration/{security,limits,live}.test.ts test/e2e/cli.test.ts` to check input boundaries, safe output, traffic limits and transport behaviour with controlled responses.
 
 Run the advisory check separately. It sends dependency metadata to the package registry and reads the lockfile without installing packages. Corepack verifies the pnpm hash pinned in `package.json`. Frozen installs use the integrity values in `pnpm-lock.yaml`.
 
@@ -58,7 +62,7 @@ Report a suspected security issue using the [private reporting instructions](SEC
 ## Changing behaviour
 
 1. Write down the expected answer for the affected group and reports. For a new example, add invented observations to [fixtures.ts](src/demo/fixtures.ts) and calculate the expected result independently in [cases.ts](examples/cases.ts).
-2. Cover the successful path and a case where the tool must withhold a comparison. For a contract change, exercise discovery, structured content and the readable answer through [the stdio client](test/stdio.test.ts).
+2. Cover the successful path and a case where the tool must withhold a comparison. For a contract change, exercise discovery, structured content and the readable answer through [the stdio client](test/e2e/stdio.test.ts).
 3. Keep live and synthetic sources distinct. Test that unsuitable input triggers zero requests, a supported question triggers one, and transport failures give a safe reason. Preserve the distinction between a missing publication and an estimate reconstructed later.
 4. Update [the request flow](docs/architecture.md) and runnable examples when their behaviour changes. For new measurements, record the revision, environment, sample sizes and limitations alongside the command.
 

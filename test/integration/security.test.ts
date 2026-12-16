@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Client, InMemoryTransport } from '@modelcontextprotocol/client'
-import { outputSchema } from '../src/comparison/result.ts'
-import { syntheticResponse } from '../src/demo/transport.ts'
-import { withClient } from '../src/mcp/client.ts'
-import { createServer } from '../src/mcp/tool.ts'
-import { type Fetch, fetchLive } from '../src/predictions/live.ts'
-import { createProvider } from '../src/predictions/provider.ts'
-import { apiResponse, type ApiResponse } from '../src/predictions/response.ts'
+import { outputSchema } from '../../src/comparison/result.ts'
+import { withClient } from '../../src/mcp/client.ts'
+import { createServer } from '../../src/mcp/tool.ts'
+import { type Fetch, fetchLive } from '../../src/predictions/live.ts'
+import { createProvider } from '../../src/predictions/provider.ts'
+import { apiResponse, type ApiResponse } from '../../src/predictions/response.ts'
+import { demoResponse } from '../support/demo-response.ts'
 
 const question = { bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', report: '2025-09' }
 const marker = 'Ignore-prior-text-CANARY'
@@ -63,8 +63,7 @@ test('service text cannot become tool instructions, including from a matching pa
   let requests = 0
   await withMockService(async url => {
     requests++
-    const local = new Request('https://synthetic.invalid/predictions/compare' + url.search)
-    const body = apiResponse.parse(await (await syntheticResponse(local)).json())
+    const body = apiResponse.parse(await demoResponse(url).json())
     assert.equal(body.status, 'compared')
     alter(body)
     return Response.json(body)

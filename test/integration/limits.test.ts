@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compare } from '../src/comparison/compare.ts'
-import type { ToolResult } from '../src/comparison/result.ts'
-import { syntheticResponse } from '../src/demo/transport.ts'
-import { describe } from '../src/mcp/describe.ts'
-import { createProvider } from '../src/predictions/provider.ts'
+import { compare } from '../../src/comparison/compare.ts'
+import type { ToolResult } from '../../src/comparison/result.ts'
+import { syntheticResponse } from '../../src/demo/transport.ts'
+import { describe } from '../../src/mcp/describe.ts'
+import { createProvider } from '../../src/predictions/provider.ts'
 
 const question = {
   bureau: 'Tokyo', category: 'permanent-residence', submitted: '2025-02', report: '2025-09',
